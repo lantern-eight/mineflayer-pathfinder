@@ -125,8 +125,8 @@ function inject (bot) {
 
   function detectDiggingStopped () {
     digging = false
-    bot.removeAllListeners('diggingAborted', detectDiggingStopped)
-    bot.removeAllListeners('diggingCompleted', detectDiggingStopped)
+    bot.removeListener('diggingAborted', detectDiggingStopped)
+    bot.removeListener('diggingCompleted', detectDiggingStopped)
   }
 
   function resetPath (reason, clearStates = true) {
@@ -137,6 +137,9 @@ function inject (bot) {
     path = []
     plannedDig = null
     if (digging) {
+      // Listen once, however many resets happen while this dig is stopping
+      detectDiggingStopped()
+      digging = true
       bot.on('diggingAborted', detectDiggingStopped)
       bot.on('diggingCompleted', detectDiggingStopped)
       bot.stopDigging()
@@ -590,7 +593,7 @@ function inject (bot) {
             })
             .then(function () {
               lastNodeTime = performance.now()
-              digging = false
+              detectDiggingStopped()
             })
         }
 
