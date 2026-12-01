@@ -482,6 +482,45 @@ describe('pathfinder util functions', function () {
       })
     })
 
+    // Digging its way, the bot changes the blocks on its own path. Those changes are the plan going as planned:
+    // they must not throw the route away and have it searched again after every block, which stalls a bot
+    // digging a long way (a staircase out of a cave) and can turn it round between one block and the next.
+    it('does not plan again for the blocks it digs on its own path', async function () {
+      this.timeout(10000)
+      const wall = []
+      for (let z = 0; z < 16; z++) for (let y = 1; y <= 3; y++) wall.push(new Vec3(Math.floor(spawnPos.x) + 2, y, z))
+      // Put back afterwards: the wall, and the gold block the other tests walk to, which this walk may dig.
+      const before = [...wall, targetBlock].map(pos => [pos, bot.blockAt(pos).stateId])
+      for (const pos of wall) bot.world.setBlockStateId(pos, mcData.blocksByName.dirt.defaultState)
+      const { dig, equip } = bot
+      bot.equip = async () => {}
+      const dug = []
+      // The server answers each dig a few ticks later with the block gone, as a real one does.
+      bot.dig = async (block) => {
+        for (let i = 0; i < 3; i++) await once(bot, 'physicsTick')
+        dug.push(block.position)
+        bot.world.setBlockStateId(block.position, mcData.blocksByName.air.defaultState)
+        bot.emit('diggingCompleted', bot.blockAt(block.position))
+      }
+      const resets = []
+      const onReset = reason => resets.push(reason)
+      bot.on('path_reset', onReset)
+      try {
+        const goal = new goals.GoalBlock(Math.floor(spawnPos.x) + 4, 1, Math.floor(spawnPos.z))
+        await within(8000, bot.pathfinder.goto(goal), 'never got through the wall')
+        assert.ok(dug.length >= 2, `it dug its way through (${dug.length} blocks)`)
+        assert.deepStrictEqual(resets.filter(r => r === 'block_updated'), [], 'no new plan for its own digging')
+      } finally {
+        bot.removeListener('path_reset', onReset)
+        bot.pathfinder.setGoal(null)
+        bot.dig = dig
+        bot.equip = equip
+        for (const [pos, state] of before) bot.world.setBlockStateId(pos, state)
+        bot.clearControlStates()
+        for (let i = 0; i < 20; i++) await once(bot, 'physicsTick')
+      }
+    })
+
     // A long search sends the route in parts, each one run through the same pass that puts every node on the
     // spot to stand on. A node whose block is being dug is still filled to the top while its dig is under way,
     // and must not be put on top of that block: each later part raised it again, a block at a time, and once
