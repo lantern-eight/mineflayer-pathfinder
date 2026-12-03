@@ -294,6 +294,12 @@ function inject (bot) {
     path.splice(0, minI)
   }
 
+  // Is there a solid block just over the bot's head?
+  function headAgainstRoof () {
+    const head = bot.entity.position.offset(0, (bot.entity.height ?? 1.8) + 0.1, 0)
+    return bot.blockAt(head, false)?.boundingBox === 'block'
+  }
+
   function isPositionNearPath (pos, path) {
     let prevNode = null
     for (const node of path) {
@@ -595,7 +601,10 @@ function inject (bot) {
     // Handle digging. Not while a block is being placed: while a search is still running, the next part of the
     // route can begin with a different step, and a dig begun then would take the hand the placement clicks with
     if (digging || (!placing && nextPoint.toBreak.length > 0)) {
-      if (!digging && bot.entity.onGround) {
+      // On the ground, or swimming: a block over the water (a roof of ice, say) is dug from under it, as the bot
+      // floats against it. Waiting to land first, the bot sank to the bottom, too far below the roof to reach it
+      // or too long without air, and drowned there.
+      if (!digging && (bot.entity.onGround || bot.entity.isInWater)) {
         const b = nextPoint.toBreak.shift()
         const block = bot.blockAt(new Vec3(b.x, b.y, b.z), false)
         // The route was planned over the blocks as the search found them, and this one is gone: there is
@@ -627,9 +636,8 @@ function inject (bot) {
             .then(() => digBlock())
         }
       } else if (!digging) {
-        // Waiting to be on the ground before the dig: let go of the keys. A bot that was swimming when its route
-        // changed to one that starts with a dig still held jump from its last stroke, and floated at the surface
-        // without ever landing: it never dug, and under a roof of ice it drowned there.
+        // Waiting in the air to land before the dig: let go of the keys. A bot still holding jump from its last
+        // step or stroke can go on jumping, and never land to dig.
         bot.clearControlStates()
       }
       return
@@ -713,7 +721,11 @@ function inject (bot) {
     let dx = nextPoint.x - p.x
     const dy = nextPoint.y - p.y
     let dz = nextPoint.z - p.z
-    if (Math.abs(dx) <= 0.35 && Math.abs(dz) <= 0.35 && Math.abs(dy) < (bot.entity.isInWater && dy > 0 ? 0.25 : 1)) {
+    // Swimming up to a node is arriving only close to it, but a node in the top cell of water under a roof can't be
+    // reached closer than the bot's height allows: its head is against the roof. It is reached there, and the dig
+    // of the roof, the next step, begins. Otherwise the bot pressed against the roof until it drowned.
+    const underRoof = bot.entity.isInWater && dy > 0 && dy < 1 && headAgainstRoof()
+    if (Math.abs(dx) <= 0.35 && Math.abs(dz) <= 0.35 && Math.abs(dy) < (bot.entity.isInWater && dy > 0 && !underRoof ? 0.25 : 1)) {
       // arrived at next point
       lastNodeTime = performance.now()
       if (stopPathing) {
