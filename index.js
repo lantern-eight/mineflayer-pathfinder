@@ -43,6 +43,9 @@ function inject (bot) {
   let placingBlock = null
   let lastNodeTime = performance.now()
   let returningPos = null
+  // A swimming bot has let itself sink to a node under it, and keeps off the jump key while its nodes are no
+  // higher than its feet
+  let sinking = false
   let backingToEdge = false // moveToEdge is holding back and sneak
   let stopPathing = false
   const physics = new Physics(bot)
@@ -244,6 +247,7 @@ function inject (bot) {
     // at all the bot would still walk.
     returningPos = null
     centring = false
+    sinking = false
     pathUpdated = false
     astarContext = null
     lockEquipItem.release()
@@ -913,12 +917,19 @@ function inject (bot) {
     bot.setControlState('forward', true)
     bot.setControlState('jump', false)
 
+    if (!bot.entity.isInWater) sinking = false
     if (bot.entity.isInWater) {
       // Swimming up, the bot keeps steering for the middle of the cell above until it is well inside it: the way up
       // may be a hole one block wide, and a bot 0.6 wide fits through that within 0.2 of the middle.
       const near = dy > 0 ? 0.15 : 0.35
       if (Math.abs(dx) <= near && Math.abs(dz) <= near) bot.setControlState('forward', false)
-      bot.setControlState('jump', true)
+      // The bot swims up to stay afloat, except a block or more over the node it is making for: swimming up
+      // would keep it over that node for good. There it lets itself sink, and goes on along the bottom until a
+      // node is higher than its feet.
+      const over = p.y - nextPoint.y
+      if (over >= 1) sinking = true
+      else if (over < -0.1) sinking = false
+      bot.setControlState('jump', !sinking)
       bot.setControlState('sprint', false)
     } else if (stateMovements.allowSprinting && physics.canStraightLine(path, true)) {
       bot.setControlState('jump', false)
