@@ -27,11 +27,11 @@ function inject (bot) {
   let digging = false
   // The block being dug for the path: its update is the plan going as planned, not news to plan again for
   let plannedDig = null
-  // The cells the walk has dug since its goal was set, and for each step the cells it dug for that step. Sand and
-  // gravel fall back into a cell dug under them, and the cells they fall from open up: a player digs again what
-  // fell in, until it stops falling, and takes no notice of the rest.
+  // The cells the walk has dug since its goal was set, and for each step of the path the cells it dug for that
+  // step, kept by the step's cell. Sand and gravel fall back into a cell dug under them, and the cells they fall
+  // from open up: a player digs again what fell in, until it stops falling, and takes no notice of the rest.
   let dugCells = new Set()
-  const stepDigs = new WeakMap()
+  let stepDigs = new Map()
   // Counts the paths dropped (resetPath): a dig or a placement remembers the count it began under, and once the
   // path it was for is gone its outcome no longer resets, unlocks or steers anything. Otherwise a placement
   // that failed after a reset reset the next path too, stopping the dig that path had begun, whose failure
@@ -158,6 +158,7 @@ function inject (bot) {
     pathGeneration++
     path = []
     plannedDig = null
+    stepDigs = new Map()
     if (digging) {
       // Listen once, however many resets happen while this dig is stopping
       detectDiggingStopped()
@@ -191,6 +192,7 @@ function inject (bot) {
 
   bot.pathfinder.setGoal = (goal, dynamic = false) => {
     dugCells = new Set()
+    stepDigs = new Map()
     stateGoal = goal
     dynamicGoal = dynamic
     bot.emit('goal_updated', goal, dynamic)
@@ -531,7 +533,7 @@ function inject (bot) {
       // another column of gravel: a bot buried in gravel dug at two columns by turns, for twenty seconds.
       if (newBlock.boundingBox === 'block' && dugCells.has(pos.toString())) {
         const step = path[0]
-        if (step && stepDigs.get(step)?.some(cell => cell.equals(pos))) {
+        if (step && stepDigs.get(step.hash)?.some(cell => cell.equals(pos))) {
           if (!step.toBreak.some(cell => pos.equals(new Vec3(cell.x, cell.y, cell.z)))) step.toBreak.unshift(pos.clone())
           return
         }
@@ -659,8 +661,8 @@ function inject (bot) {
         // is heard of.
         const dugCell = plannedDig.clone()
         dugCells.add(dugCell.toString())
-        if (!stepDigs.has(nextPoint)) stepDigs.set(nextPoint, [])
-        stepDigs.get(nextPoint).push(dugCell)
+        if (!stepDigs.has(nextPoint.hash)) stepDigs.set(nextPoint.hash, [])
+        stepDigs.get(nextPoint.hash).push(dugCell)
         const tool = bot.pathfinder.bestHarvestTool(block)
         fullStop()
 
