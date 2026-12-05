@@ -1370,6 +1370,50 @@ describe('pathfinder util functions', function () {
       }
     })
 
+    // A bot rises as it swims across, and can be over the next node of its route by more than the block that
+    // counts as reaching it. The nodes on up the column that it is past already are passed by.
+    it('a bot that has swum up past the next nodes of its route goes on from the one it has yet to reach', async function () {
+      this.timeout(30000)
+      for (let i = 0; i < 300 && bot.pathfinder.isMining(); i++) await once(bot, 'physicsTick')
+      const x = Math.floor(spawnPos.x)
+      const z = Math.floor(spawnPos.z)
+      // A pond two blocks long and five deep in bedrock, with a step of bedrock on the floor at one end and ice
+      // over that end, bedrock over the other, and the goal on the bedrock past the ice
+      const cells = []
+      for (let dx = -1; dx <= 3; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          for (let y = 1; y <= 9; y++) cells.push(new Vec3(x + dx, y, z + dz))
+        }
+      }
+      const before = cells.map(pos => [pos, bot.blockAt(pos).stateId])
+      for (const pos of cells) {
+        const pond = (pos.x === x || pos.x === x + 1) && pos.z === z && pos.y <= 5 && !(pos.x === x + 1 && pos.y === 1)
+        bot.world.setBlockStateId(pos, mcData.blocksByName[pond ? 'water' : pos.y <= 6 ? 'bedrock' : 'air'].defaultState)
+      }
+      bot.world.setBlockStateId(new Vec3(x + 1, 6, z), mcData.blocksByName.ice.defaultState)
+      try {
+        // On the floor, against the step: the route starts up onto the step, and the bot has risen well over it
+        // by the time it is across
+        bot.entity.position = new Vec3(x + 0.69, 1, z + 0.5)
+        bot.pathfinder.setGoal(new goals.GoalBlock(x + 2, 7, z))
+        let mining = false
+        let ticks = 0
+        const track = []
+        // Well inside the time a step is given before the route is dropped as stuck
+        for (; ticks < 50 && !mining; ticks++) {
+          await once(bot, 'physicsTick')
+          mining = bot.pathfinder.isMining()
+          if (ticks % 5 === 0) track.push(`${bot.entity.position.x.toFixed(2)},${bot.entity.position.y.toFixed(2)}`)
+        }
+        assert.ok(mining, `it began to dig the ice (at ${bot.entity.position} after ${ticks} ticks: ${track.join(' ')})`)
+      } finally {
+        bot.pathfinder.setGoal(null)
+        bot.stopDigging()
+        bot.clearControlStates()
+        for (const [pos, state] of before) bot.world.setBlockStateId(pos, state)
+      }
+    })
+
     // A bot with its head in a block digs that block before anything on its route.
     it('a bot buried in gravel digs the block at its head first, without turning, and again when more falls in', async function () {
       this.timeout(30000)
