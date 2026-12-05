@@ -145,6 +145,25 @@ function inject (bot) {
     }
   })
 
+  // Is the bot on a ladder: its feet in a block the movements climb?
+  function onClimbable () {
+    const block = bot.blockAt(bot.entity.position.floored(), false)
+    return Boolean(block && stateMovements?.climbables.has(block.type))
+  }
+
+  // Holding on to a ladder while a block is dug from it: sneaking, which keeps the bot from sliding down. Let go
+  // of when the dig ends, or when its path is dropped.
+  let holdingOn = false
+  function holdOn () {
+    holdingOn = true
+    bot.setControlState('sneak', true)
+  }
+  function letGo () {
+    if (!holdingOn) return
+    holdingOn = false
+    bot.setControlState('sneak', false)
+  }
+
   function detectDiggingStopped () {
     digging = false
     bot.removeListener('diggingAborted', detectDiggingStopped)
@@ -158,6 +177,7 @@ function inject (bot) {
     pathGeneration++
     path = []
     plannedDig = null
+    letGo()
     stepDigs = new Map()
     if (digging) {
       // Listen once, however many resets happen while this dig is stopping
@@ -647,7 +667,10 @@ function inject (bot) {
       // On the ground, or swimming: a block over the water (a roof of ice, say) is dug from under it, as the bot
       // floats against it. Waiting to land first, the bot sank to the bottom, too far below the roof to reach it
       // or too long without air, and drowned there.
-      if (!digging && (bot.entity.onGround || bot.entity.isInWater)) {
+      // Or on a ladder: the bot digs from where it hangs, sneaking to hold on. Letting go to land first, it
+      // would slide down out of reach of the block.
+      const hanging = !bot.entity.onGround && !bot.entity.isInWater && onClimbable()
+      if (!digging && (bot.entity.onGround || bot.entity.isInWater || hanging)) {
         const b = nextPoint.toBreak.shift()
         const block = bot.blockAt(new Vec3(b.x, b.y, b.z), false)
         // The route was planned over the blocks as the search found them, and this one is gone: there is
@@ -665,6 +688,7 @@ function inject (bot) {
         stepDigs.get(nextPoint.hash).push(dugCell)
         const tool = bot.pathfinder.bestHarvestTool(block)
         fullStop()
+        if (hanging) holdOn()
 
         const generation = pathGeneration
         const digBlock = () => {
@@ -675,6 +699,7 @@ function inject (bot) {
             })
             .then(function () {
               lastNodeTime = performance.now()
+              letGo()
               detectDiggingStopped()
             })
         }
