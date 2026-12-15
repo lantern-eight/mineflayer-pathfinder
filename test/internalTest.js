@@ -1640,6 +1640,26 @@ describe('pathfinder util functions', function () {
         for (const [pos, state] of before) bot.world.setBlockStateId(pos, state)
       }
     })
+
+    it('places no block under the next cell from a ladder or vine cell, where backing up to the edge climbs', function () {
+      const movements = new Movements(bot, mcData)
+      const x = Math.floor(spawnPos.x)
+      const z = Math.floor(spawnPos.z)
+      const gap = new Vec3(x + 1, 0, z)
+      const cell = new Vec3(x, 1, z)
+      const before = [gap, cell].map(pos => [pos, bot.blockAt(pos).stateId])
+      const backing = () => movements.getNeighbors(new Move(x, 1, z, 10, 0)).filter(move => move.toPlace.some(place => place.dx || place.dz))
+      try {
+        bot.world.setBlockStateId(gap, mcData.blocksByName.air.defaultState)
+        assert.ok(backing().length > 0, 'from plain ground it bridges the gap')
+        for (const name of ['vine', 'ladder']) {
+          bot.world.setBlockStateId(cell, mcData.blocksByName[name].defaultState)
+          assert.deepStrictEqual(backing(), [], `not from a cell with a ${name}`)
+        }
+      } finally {
+        for (const [pos, state] of before) bot.world.setBlockStateId(pos, state)
+      }
+    })
   })
 
   it('bestHarvestTool', function () {
