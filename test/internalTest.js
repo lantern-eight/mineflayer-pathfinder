@@ -1,7 +1,7 @@
 /* eslint-env mocha */
 
 const mineflayer = require('mineflayer')
-const { goals, pathfinder, Movements } = require('mineflayer-pathfinder')
+const { goals, pathfinder, Movements, createHuman } = require('mineflayer-pathfinder')
 const { Vec3 } = require('vec3')
 const mc = require('minecraft-protocol')
 const assert = require('assert')
@@ -33,6 +33,25 @@ function flatMap (Version) {
       return new Block(mcData.blocksByName.gold_block.id, 1, 0)
     }
     return y === 0 ? new Block(mcData.blocksByName.bedrock.id, 1, 0) : new Block(mcData.blocksByName.air.id, 1, 0) // Bedrock floor
+  })
+  return chunk
+}
+
+/**
+ * A floating island: a platform, a three-deep trench across the whole chunk, two one-block steps
+ * out of it and the ground beyond. Solid below the surface, void underneath the island.
+ * @param {string} Version version
+ * @returns {import('prismarine-chunk').Chunk}
+ */
+function trenchMap (Version) {
+  const Block = require('prismarine-block')(Version)
+  const Chunk = require('prismarine-chunk')(Version)
+  const mcData = require('minecraft-data')(Version)
+  const top = (z) => z <= 5 ? 56 : z <= 7 ? 53 : z === 8 ? 54 : z === 9 ? 55 : 56
+  const chunk = new Chunk()
+  chunk.initialize((x, y, z) => {
+    if (y > top(z) || y < 40) return new Block(mcData.blocksByName.air.id, 1, 0)
+    return new Block(mcData.blocksByName[y === top(z) ? 'cyan_terracotta' : 'stone'].id, 1, 0)
   })
   return chunk
 }
@@ -302,7 +321,7 @@ describe('pathfinder Goals', function () {
     })
 
     it('GoalFollow', () => {
-      const entity = bot.nearestEntity()
+      const entity = bot.nearestEntity() || { position: targetBlock.offset(0, 1, 0) }
       const goal = new goals.GoalFollow(entity, 1)
       assert.ok(!goal.isEnd(bot.entity.position))
       bot.entity.position = targetBlock.clone()
@@ -1065,6 +1084,32 @@ describe('pathfinder util functions', function () {
         bot.world.getColumnAt(hole).setBlockStateId(inChunk, floor)
         bot.clearControlStates()
       }
+    })
+
+    it('Goto rejects when there is no path to the goal', async function () {
+      this.timeout(10000)
+      const strict = new Movements(bot, mcData)
+      strict.canDig = false
+      strict.allow1by1towers = false
+      strict.scafoldingBlocks = []
+      bot.pathfinder.setMovements(strict)
+      try {
+        // Five blocks straight up with nothing to build or climb on: every neighbour is further from
+        // the goal than the start, so A* gives back 'noPath' with an empty path.
+        await assert.rejects(
+          bot.pathfinder.goto(new goals.GoalBlock(Math.floor(spawnPos.x), spawnPos.y + 5, Math.floor(spawnPos.z))),
+          { name: 'NoPath' }
+        )
+      } finally {
+        bot.pathfinder.setMovements(new Movements(bot, mcData))
+      }
+    })
+
+    it('stop() while the bot is not pathing does not abort the next goal', async function () {
+      this.timeout(3000)
+      this.slow(1500)
+      bot.pathfinder.stop()
+      await bot.pathfinder.goto(new goals.GoalGetToBlock(targetBlock.x, targetBlock.y, targetBlock.z))
     })
 
     it('isMoving', function (done) {
@@ -1840,9 +1885,9 @@ describe('pathfinder Movement', function () {
   })
 
   it('getMoveDiagonal', function () {
-    const dir = new Vec3(1, 0, 0)
+    const dir = new Vec3(1, 0, 1)
     const neighbors = []
-    defaultMovement.getMoveDiagonal(targetBlock, dir, neighbors)
+    defaultMovement.getMoveDiagonal(targetBlock.offset(-2, 0, -2), dir, neighbors)
     assert.ok(neighbors.length === 1, `getMoveDiagonal neighbors not right length (${neighbors.length} === 1)`)
   })
 
@@ -2107,7 +2152,7 @@ describe('pathfinder entity avoidance test', function () {
     })
 
     /**
-     * By default, algorithm will favor the Left Path
+     * Without entity weights, either equally short branch is valid.
      * [X] = Ent, [O] = Open, [W] = Wall
      *   O O O
      *   O W O
@@ -2118,15 +2163,16 @@ describe('pathfinder entity avoidance test', function () {
       const { value: { result } } = generator.next()
       const path = result.path
 
-      // Look at first and second nodes incase diagonal movements are used
-      const leftBranch = (path[0].equals(firstLeftNode) || path[1].equals(firstLeftNode))
-      const rightBranch = (path[0].equals(firstRightNode) || path[1].equals(firstRightNode))
+      // A safe cardinal detour may reach the branch on the third node.
+      const leftBranch = path.some(node => node.equals(firstLeftNode))
+      const rightBranch = path.some(node => node.equals(firstRightNode))
 
       // All depends on the actually path that gets generated. If target block is moved some were else these values have to change.
       assert.strictEqual(result.status, 'success')
       assert.ok(result.time < maxPathTime, `Generated path took too long (${result.time} < ${maxPathTime})`)
-      assert.ok(path.length === 3, `Generated path length wrong (${path.length} === 3)`)
-      assert.ok(leftBranch === true, `Generated path did not follow Left Branch [Left Branch: ${leftBranch}, Right Branch: ${rightBranch}]`)
+      // The world can yield a clear diagonal or a five-node cardinal detour.
+      assert.ok([3, 5].includes(path.length), `Generated path length wrong (${path.length} is neither 3 nor 5)`)
+      assert.ok(leftBranch !== rightBranch, `Generated path did not follow exactly one branch [Left Branch: ${leftBranch}, Right Branch: ${rightBranch}]`)
     })
 
     /**
@@ -2143,14 +2189,13 @@ describe('pathfinder entity avoidance test', function () {
       const { value: { result } } = generator.next()
       const path = result.path
 
-      // Look at first and second nodes incase diagonal movements are used
-      const leftBranch = (path[0].equals(firstLeftNode) || path[1].equals(firstLeftNode))
-      const rightBranch = (path[0].equals(firstRightNode) || path[1].equals(firstRightNode))
+      const leftBranch = path.some(node => node.equals(firstLeftNode))
+      const rightBranch = path.some(node => node.equals(firstRightNode))
 
       // All depends on the actually path that gets generated. If target block is moved some were else these values have to change.
       assert.strictEqual(result.status, 'success')
       assert.ok(result.time < maxPathTime, `Generated path took too long (${result.time} < ${maxPathTime})`)
-      assert.ok(path.length === 3, `Generated path length wrong (${path.length} === 3)`)
+      assert.ok([3, 5].includes(path.length), `Generated path length wrong (${path.length} is neither 3 nor 5)`)
       assert.ok(leftBranch === true, `Generated path did not follow Left Branch [Left Branch: ${leftBranch}, Right Branch: ${rightBranch}]`)
     })
 
@@ -2170,14 +2215,13 @@ describe('pathfinder entity avoidance test', function () {
       const { value: { result } } = generator.next()
       const path = result.path
 
-      // Look at first and second nodes incase diagonal movements are used
-      const leftBranch = (path[0].equals(firstLeftNode) || path[1].equals(firstLeftNode))
-      const rightBranch = (path[0].equals(firstRightNode) || path[1].equals(firstRightNode))
+      const leftBranch = path.some(node => node.equals(firstLeftNode))
+      const rightBranch = path.some(node => node.equals(firstRightNode))
 
       // All depends on the actually path that gets generated. If target block is moved some were else these values have to change.
       assert.strictEqual(result.status, 'success')
       assert.ok(result.time < maxPathTime, `Generated path took too long (${result.time} < ${maxPathTime})`)
-      assert.ok(path.length === 3, `Generated path length wrong (${path.length} === 3)`)
+      assert.ok([3, 5].includes(path.length), `Generated path length wrong (${path.length} is neither 3 nor 5)`)
       assert.ok(rightBranch === true, `Generated path did not follow Right Branch [Left Branch: ${leftBranch}, Right Branch: ${rightBranch}]`)
     })
 
@@ -2197,14 +2241,13 @@ describe('pathfinder entity avoidance test', function () {
       const { value: { result } } = generator.next()
       const path = result.path
 
-      // Look at first and second nodes incase diagonal movements are used
-      const leftBranch = (path[0].equals(firstLeftNode) || path[1].equals(firstLeftNode))
-      const rightBranch = (path[0].equals(firstRightNode) || path[1].equals(firstRightNode))
+      const leftBranch = path.some(node => node.equals(firstLeftNode))
+      const rightBranch = path.some(node => node.equals(firstRightNode))
 
       // All depends on the actually path that gets generated. If target block is moved some were else these values have to change.
       assert.strictEqual(result.status, 'success')
       assert.ok(result.time < maxPathTime, `Generated path took too long (${result.time} < ${maxPathTime})`)
-      assert.ok(path.length === 3, `Generated path length wrong (${path.length} === 3)`)
+      assert.ok([3, 5].includes(path.length), `Generated path length wrong (${path.length} is neither 3 nor 5)`)
       assert.ok(leftBranch === true, `Generated path did not follow Left Branch [Left Branch: ${leftBranch}, Right Branch: ${rightBranch}]`)
     })
 
@@ -2224,14 +2267,13 @@ describe('pathfinder entity avoidance test', function () {
       const { value: { result } } = generator.next()
       const path = result.path
 
-      // Look at first and second nodes incase diagonal movements are used
-      const leftBranch = (path[0].equals(firstLeftNode) || path[1].equals(firstLeftNode))
-      const rightBranch = (path[0].equals(firstRightNode) || path[1].equals(firstRightNode))
+      const leftBranch = path.some(node => node.equals(firstLeftNode))
+      const rightBranch = path.some(node => node.equals(firstRightNode))
 
       // All depends on the actually path that gets generated. If target block is moved some were else these values have to change.
       assert.strictEqual(result.status, 'success')
       assert.ok(result.time < maxPathTime, `Generated path took too long (${result.time} < ${maxPathTime})`)
-      assert.ok(path.length === 3, `Generated path length wrong (${path.length} === 3)`)
+      assert.ok([3, 5].includes(path.length), `Generated path length wrong (${path.length} is neither 3 nor 5)`)
       assert.ok(rightBranch === true, `Generated path did not follow Right Branch [Left Branch: ${leftBranch}, Right Branch: ${rightBranch}]`)
     })
   })
@@ -2489,5 +2531,402 @@ describe('pathfinder entity avoidance test', function () {
       assert.ok(path.length === 6, `Generated path length wrong (${path.length} === 6)`)
       assert.ok(leftBranch === true, `Generated path did not follow Left Branch [Left Branch: ${leftBranch}, Right Branch: ${rightBranch}, Forward Branch: ${forwardBranch}, Backward Branch: ${backwardBranch}]`)
     })
+  })
+})
+
+describe('human walker', function () {
+  const spawnPos = new Vec3(8.5, 1, 8.5) // Center of the chunk & center of the block
+  const goal = new Vec3(3.5, 1, 12.5)
+  // Clearly above eye height for every valid arrival position.
+  const faceAt = new Vec3(3.5, 3.2, 2.5)
+
+  /** @type { import('mineflayer').Bot & { pathfinder: import('mineflayer-pathfinder').Pathfinder }} */
+  let bot
+  /** @type { import('minecraft-protocol').Server } */
+  let server
+  /** @type { import('mineflayer-pathfinder').Human } */
+  let human
+
+  before(async () => {
+    const chunk = flatMap(Version)
+    server = await newServer(server, chunk, spawnPos, Version, true)
+    bot = mineflayer.createBot({
+      username: 'player',
+      version: Version,
+      port: ServerPort
+    })
+    await once(bot, 'chunkColumnLoad')
+    bot.loadPlugin(pathfinder)
+    human = createHuman(bot, { seed: 7, setback: false })
+  })
+  after(() => {
+    human.active = false
+    server.close()
+  })
+
+  it('seed reproduces a personality', function () {
+    const a = createHuman(bot, { seed: 123 })
+    const b = createHuman(bot, { seed: 123 })
+    a.active = false
+    b.active = false
+    assert.deepStrictEqual(a.personality, b.personality)
+    const c = createHuman(bot, { seed: 1, personality: { sprints: false } })
+    c.active = false
+    assert.strictEqual(c.personality.sprints, false)
+  })
+
+  it('walkTo stops at the goal facing faceAt, on the sensitivity grid', async function () {
+    this.timeout(15000)
+    this.slow(6000)
+    const sens = 0.15 * Math.PI / 180
+    const rotations = []
+    const onMove = () => rotations.push([bot.entity.yaw, bot.entity.pitch])
+    bot.on('move', onMove)
+    await human.walkTo(goal, { faceAt })
+    bot.off('move', onMove)
+
+    const p = bot.entity.position
+    assert.ok(Math.hypot(p.x - goal.x, p.z - goal.z) < 1, `stopped ${p} away from ${goal}`)
+    assert.ok(Math.hypot(bot.entity.velocity.x, bot.entity.velocity.z) < 0.02, 'still moving')
+    assert.ok(human.route.length >= 2 && human.route[human.route.length - 1].equals(goal))
+
+    const wantYaw = Math.atan2(-(faceAt.x - p.x), -(faceAt.z - p.z))
+    const yawErr = Math.abs(Math.atan2(Math.sin(wantYaw - bot.entity.yaw), Math.cos(wantYaw - bot.entity.yaw)))
+    assert.ok(yawErr < 2 * Math.PI / 180, `facing ${yawErr * 180 / Math.PI}° off faceAt`)
+    assert.ok(bot.entity.pitch > 0, 'faceAt is above eye level, pitch should look up')
+
+    for (const [y, pch] of rotations) {
+      for (const a of [y, pch]) assert.ok(Math.abs(a / sens - Math.round(a / sens)) < 1e-6, `rotation ${a} off the sensitivity grid`)
+    }
+  })
+
+  it('a rotation forced after the walk stands', async function () {
+    this.timeout(15000)
+    bot.entity.position = spawnPos.clone()
+    await human.walkTo(goal)
+    bot.entity.yaw = 1.25
+    bot.entity.pitch = -0.5
+    bot.emit('forcedMove')
+    await bot.waitForTicks(10)
+    assert.strictEqual(bot.entity.yaw, 1.25, 'yaw was pulled back after the walk')
+    assert.strictEqual(bot.entity.pitch, -0.5, 'pitch was pulled back after the walk')
+
+    await human.lookAt(faceAt)
+    bot.entity.yaw = -0.75
+    bot.entity.pitch = 0.25
+    bot.emit('forcedMove')
+    await bot.waitForTicks(10)
+    assert.strictEqual(bot.entity.yaw, -0.75, 'yaw was pulled back after lookAt')
+    assert.strictEqual(bot.entity.pitch, 0.25, 'pitch was pulled back after lookAt')
+  })
+
+  it('lookAt rejects when the ticks that move the head stop', async function () {
+    this.timeout(10000)
+    bot.entity.position = spawnPos.clone()
+    bot.entity.yaw = 0
+    bot.entity.pitch = 0
+    const pending = human.lookAt(faceAt)
+    await bot.waitForTicks(2)
+    // A kick, an unloaded chunk or physicsEnabled = false all end the tick stream mid-gesture.
+    bot.physicsEnabled = false
+    try {
+      await assert.rejects(pending, /head did not settle/)
+    } finally {
+      bot.physicsEnabled = true
+    }
+  })
+
+  it('a faceAt walk rejects when the ticks that move the head stop', async function () {
+    this.timeout(15000)
+    bot.entity.position = spawnPos.clone()
+    bot.entity.yaw = 0
+    bot.entity.pitch = 0
+    // Already at the goal: the walk goes straight to aiming at faceAt, which then loses its ticks.
+    const pending = human.walkTo(spawnPos, { faceAt })
+    await new Promise(resolve => {
+      const check = () => {
+        if (bot.entity.yaw === 0 && bot.entity.pitch === 0) return
+        bot.off('move', check)
+        resolve()
+      }
+      bot.on('move', check)
+    })
+    bot.physicsEnabled = false
+    try {
+      await assert.rejects(pending, /head did not settle/)
+    } finally {
+      bot.physicsEnabled = true
+    }
+  })
+
+  it('walkTo rejects when superseded', async function () {
+    this.timeout(15000)
+    bot.entity.position = spawnPos.clone()
+    const first = human.walkTo(goal)
+    const second = human.walkTo(spawnPos.offset(2, 0, 0))
+    await assert.rejects(first, /superseded/)
+    await second
+  })
+
+  it('walkTo reissued for the goal in flight joins that walk instead of superseding it', async function () {
+    this.timeout(15000)
+    this.slow(6000)
+    bot.entity.position = spawnPos.clone()
+    await once(bot, 'physicsTick')
+    const first = human.walkTo(goal)
+    // Reissued while the search is still slicing, then on a timer for the rest of the walk.
+    assert.strictEqual(human.walkTo(goal.offset(0.3, 0, -0.3)), first)
+    let calls = 0
+    const timer = setInterval(() => {
+      calls++
+      const again = human.walkTo(goal)
+      again.catch(() => {})
+      assert.strictEqual(again, first)
+    }, 100)
+    try {
+      await first
+    } finally {
+      clearInterval(timer)
+    }
+    assert.ok(calls >= 5, `walk ended after ${calls} reissues, too few to exercise the join`)
+    const p = bot.entity.position
+    assert.ok(Math.hypot(p.x - goal.x, p.z - goal.z) < 1, `stopped ${p} away from ${goal}`)
+    const next = human.walkTo(goal)
+    assert.notStrictEqual(next, first, 'a walk that finished was handed out again')
+    await next
+  })
+
+  it('walkTo reissued for the goal in flight with different options supersedes it', async function () {
+    this.timeout(15000)
+    this.slow(6000)
+    bot.entity.position = spawnPos.clone()
+    await once(bot, 'physicsTick')
+    const first = human.walkTo(goal, { radius: 5 })
+    const second = human.walkTo(goal, { radius: 0.1, faceAt })
+    assert.notStrictEqual(second, first, 'a tighter radius joined the loose walk')
+    await assert.rejects(first, { message: 'superseded' })
+    assert.strictEqual(human.walkTo(goal, { radius: 0.1, faceAt: faceAt.clone() }), second)
+    const dropped = human.walkTo(goal, { radius: 0.1 })
+    assert.notStrictEqual(dropped, second, 'dropping faceAt joined the walk')
+    await assert.rejects(second, { message: 'superseded' })
+    const third = human.walkTo(goal, { radius: 0.1, faceAt })
+    await assert.rejects(dropped, { message: 'superseded' })
+    await third
+    const p = bot.entity.position
+    assert.ok(Math.hypot(p.x - goal.x, p.z - goal.z) < 1, `stopped ${p} away from ${goal}`)
+  })
+
+  it('walkTo issued in the same turn as stop starts a fresh walk', async function () {
+    this.timeout(15000)
+    this.slow(6000)
+    bot.entity.position = spawnPos.clone()
+    await once(bot, 'physicsTick')
+    const before = human.route
+    const first = human.walkTo(goal)
+    // Stop once this walk is under way rather than still planning.
+    while (human.route === before) await once(bot, 'physicsTick')
+    human.stop()
+    const next = human.walkTo(goal)
+    assert.notStrictEqual(next, first, 'the stopped walk was handed out again')
+    await assert.rejects(first, { message: 'stopped' })
+    await next
+    const p = bot.entity.position
+    assert.ok(Math.hypot(p.x - goal.x, p.z - goal.z) < 1, `stopped ${p} away from ${goal}`)
+  })
+
+  it('walkTo resolves when the bot already stands in the goal block', async function () {
+    this.timeout(15000)
+    bot.entity.position = spawnPos.clone()
+    await once(bot, 'physicsTick')
+    await human.walkTo(spawnPos.offset(0.2, 0, -0.2), { faceAt })
+    const p = bot.entity.position
+    assert.ok(Math.hypot(p.x - spawnPos.x, p.z - spawnPos.z) < 1, `walked off to ${p}`)
+    const wantYaw = Math.atan2(-(faceAt.x - p.x), -(faceAt.z - p.z))
+    const yawErr = Math.abs(Math.atan2(Math.sin(wantYaw - bot.entity.yaw), Math.cos(wantYaw - bot.entity.yaw)))
+    assert.ok(yawErr < 2 * Math.PI / 180, `facing ${yawErr * 180 / Math.PI} deg off faceAt`)
+  })
+
+  it('a superseded walkTo stops searching instead of running out its think timeout', async function () {
+    this.timeout(15000)
+    bot.entity.position = spawnPos.clone()
+    await once(bot, 'physicsTick')
+    const realGetPath = bot.pathfinder.getPathFromTo.bind(bot.pathfinder)
+    let slices = 0
+    let stubbed = false
+    // A search that only converges after many slices, standing in for one that runs out its think timeout.
+    const SLICES = 400
+    bot.pathfinder.getPathFromTo = (...args) => {
+      if (stubbed) return realGetPath(...args)
+      stubbed = true
+      return {
+        next: () => {
+          slices++
+          const result = { status: slices < SLICES ? 'partial' : 'timeout', path: [] }
+          return { done: slices >= SLICES, value: { result } }
+        }
+      }
+    }
+    const first = human.walkTo(spawnPos.offset(0, 0, 6))
+    await new Promise(resolve => setImmediate(resolve))
+    const second = human.walkTo(spawnPos.offset(1, 0, 0))
+    const atSupersede = slices
+    await assert.rejects(first, /superseded/)
+    await second
+    bot.pathfinder.getPathFromTo = realGetPath
+    assert.ok(slices - atSupersede <= 1, `superseded search ran ${slices - atSupersede} more slices`)
+  })
+
+  it('walkTo rejects with no path when the route ends under an unreachable goal', async function () {
+    this.timeout(20000)
+    this.slow(8000)
+    bot.entity.position = spawnPos.clone()
+    await once(bot, 'physicsTick')
+    // The goal's column is a short walk away, but its level is 20 blocks up in the air.
+    const above = goal.offset(0, 20, 0)
+    await assert.rejects(human.walkTo(above), /no path/)
+    const p = bot.entity.position
+    assert.ok(Math.hypot(p.x - above.x, p.z - above.z) < 1.5, `stopped at ${p}, did not walk under the goal`)
+    assert.ok(Math.hypot(bot.entity.velocity.x, bot.entity.velocity.z) < 0.02, 'still moving')
+  })
+
+  it('a setback storm ends the walk and holds walkTo until the server has been quiet', async function () {
+    this.timeout(15000)
+    human.active = false
+    const guarded = createHuman(bot, { seed: 7, setback: { hold: 400, quiet: 200 } })
+    try {
+      bot.entity.position = spawnPos.clone()
+      await once(bot, 'physicsTick')
+      const walk = guarded.walkTo(goal)
+      for (let i = 0; i < 60 && !bot.controlState.forward; i++) await once(bot, 'physicsTick')
+      assert.ok(bot.controlState.forward, 'the walk never started')
+      for (let i = 0; i < 3; i++) bot.emit('forcedMove')
+      await assert.rejects(walk, /setback/)
+      assert.strictEqual(bot.controlState.forward, false, 'controls stay held through the storm')
+      assert.strictEqual(guarded.held, true)
+      await assert.rejects(guarded.walkTo(goal), /setback/)
+      await assert.rejects(guarded.lookAt(faceAt), /setback/)
+      await new Promise(resolve => setTimeout(resolve, 700))
+      await once(bot, 'physicsTick')
+      assert.strictEqual(guarded.held, false, 'the hold ends once the server has been quiet')
+      await guarded.walkTo(spawnPos.offset(1, 0, 0))
+    } finally {
+      guarded.active = false
+      human.active = true
+    }
+  })
+
+  it('a walk whose plan finishes inside a hold rejects with setback', async function () {
+    this.timeout(15000)
+    human.active = false
+    const guarded = createHuman(bot, { seed: 7, setback: { hold: 300, quiet: 100 } })
+    try {
+      bot.entity.position = spawnPos.clone()
+      await once(bot, 'physicsTick')
+      const walk = guarded.walkTo(goal)
+      for (let i = 0; i < 3; i++) bot.emit('forcedMove')
+      await assert.rejects(walk, /setback/)
+      assert.strictEqual(bot.controlState.forward, false)
+    } finally {
+      guarded.active = false
+      human.active = true
+    }
+  })
+
+  it('a look begun before a setback storm rejects without rotating the head', async function () {
+    this.timeout(15000)
+    human.active = false
+    const guarded = createHuman(bot, { seed: 7, setback: { hold: 300, quiet: 100 } })
+    const look = bot.look
+    let looks = 0
+    try {
+      bot.entity.position = spawnPos.clone()
+      await once(bot, 'physicsTick')
+      const pending = guarded.lookAt(faceAt)
+      for (let i = 0; i < 3; i++) bot.emit('forcedMove')
+      bot.look = (...args) => { looks++; return look.apply(bot, args) }
+      await assert.rejects(pending, /setback/)
+      for (let i = 0; i < 10; i++) await once(bot, 'physicsTick')
+      assert.strictEqual(looks, 0, 'the head turned during the hold')
+    } finally {
+      bot.look = look
+      guarded.active = false
+      human.active = true
+    }
+  })
+
+  it('walkTo walks to the closest reachable point before rejecting with no path', async function () {
+    this.timeout(20000)
+    this.slow(8000)
+    bot.entity.position = spawnPos.clone()
+    await once(bot, 'physicsTick')
+    // Beyond the loaded chunk: the search ends without reaching it.
+    await assert.rejects(human.walkTo(spawnPos.offset(0, 0, 60)), /no path/)
+    const p = bot.entity.position
+    assert.ok(p.z > spawnPos.z + 3, `stopped at ${p}, did not head for the goal`)
+    assert.ok(human.route.length >= 2 && !human.route[human.route.length - 1].equals(spawnPos.offset(0, 0, 60)), 'route must end at the closest node, not the goal')
+  })
+
+  it('walkTo and lookAt reject at once while physics is disabled', async function () {
+    this.timeout(20000)
+    this.slow(8000)
+    bot.entity.position = spawnPos.clone()
+    await once(bot, 'physicsTick')
+    const from = bot.entity.position.clone()
+    const yaw = bot.entity.yaw
+    bot.physicsEnabled = false
+    const t0 = Date.now()
+    try {
+      await assert.rejects(human.walkTo(goal, { timeout: 60000 }), /physicsEnabled is false/)
+      await assert.rejects(human.lookAt(faceAt), /physicsEnabled is false/)
+    } finally {
+      bot.physicsEnabled = true
+    }
+    // The point of the guard: the caller hears back now, not when the walk timeout expires.
+    assert.ok(Date.now() - t0 < 2000, `took ${Date.now() - t0} ms to report physics was off`)
+    assert.ok(bot.entity.position.distanceTo(from) < 0.01, `moved to ${bot.entity.position} with physics disabled`)
+    assert.strictEqual(bot.entity.yaw, yaw, 'turned the head with physics disabled')
+
+    // ...and the controller is still usable once physics comes back.
+    await once(bot, 'physicsTick')
+    await human.walkTo(goal)
+    const p = bot.entity.position
+    assert.ok(Math.hypot(p.x - goal.x, p.z - goal.z) < 1, `stopped ${p} away from ${goal}`)
+  })
+})
+
+describe('human walker on an island', function () {
+  const spawnPos = new Vec3(8.5, 57, 2.5)
+  const goal = new Vec3(8.5, 57, 12.5)
+
+  let bot
+  let server
+  let human
+
+  before(async () => {
+    server = await newServer(server, trenchMap(Version), spawnPos, Version, true)
+    bot = mineflayer.createBot({
+      username: 'player',
+      version: Version,
+      port: ServerPort
+    })
+    await once(bot, 'chunkColumnLoad')
+    bot.loadPlugin(pathfinder)
+    human = createHuman(bot, { seed: 7 })
+  })
+  after(() => {
+    human.active = false
+    server.close()
+  })
+
+  it('walkTo drops three blocks into a trench and climbs the steps out', async function () {
+    this.timeout(20000)
+    this.slow(8000)
+    await once(bot, 'physicsTick')
+    await human.walkTo(goal, { timeout: 15000 })
+    const p = bot.entity.position
+    assert.ok(Math.hypot(p.x - goal.x, p.z - goal.z) < 1, `stopped ${p} away from ${goal}`)
+    assert.strictEqual(p.y, goal.y)
+    assert.ok(human.route.some(w => w.y === 54), `route ${human.route} did not go through the trench floor`)
+    assert.ok(human.route[human.route.length - 1].equals(goal), 'route must end at the goal')
   })
 })

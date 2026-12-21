@@ -313,6 +313,9 @@ function inject (bot) {
   }
 
   bot.pathfinder.stop = () => {
+    // Nothing is running, so there is nothing to stop; the flag would otherwise survive until the
+    // next goal and stop that one instead.
+    if (!stateGoal && path.length === 0) return
     stopPathing = true
   }
 
@@ -329,10 +332,17 @@ function inject (bot) {
   function postProcessPath (path) {
     for (let i = 0; i < path.length; i++) {
       const curPoint = path[i]
-      if (curPoint.toBreak.length > 0 || curPoint.toPlace.length > 0) break
+      // A useOne (open a gate/door on the way through) is a click, not a placement:
+      // it must not stop the pass, or this node and every one after it keep their
+      // raw corner coordinates and the executor steers into the frame
+      if (curPoint.toBreak.length > 0 || curPoint.toPlace.some(p => !p.useOne)) break
       const b = bot.blockAt(new Vec3(curPoint.x, curPoint.y, curPoint.z))
+      // An openable block is a doorway: its node is the floor centre. getPositionOnTopOf
+      // would put it on top of the swung-open leaf (offset ~0.9 and a block up), which
+      // the walk simulation can never reach — the bot stands in the open doorway until 'stuck'
+      const doorway = stateMovements && stateMovements.openable && b && stateMovements.openable.has(b.type)
       const liquid = b && b.boundingBox === 'empty' && (stateMovements.liquids.has(b.type) || b.isWaterlogged === true)
-      if (b && (liquid || ((b.type === ladderId || b.type === vineId) && i + 1 < path.length && path[i + 1].y < curPoint.y))) {
+      if (b && (liquid || doorway || ((b.type === ladderId || b.type === vineId) && i + 1 < path.length && path[i + 1].y < curPoint.y))) {
         curPoint.x = Math.floor(curPoint.x) + 0.5
         curPoint.y = Math.floor(curPoint.y)
         curPoint.z = Math.floor(curPoint.z) + 0.5
@@ -1053,5 +1063,6 @@ function inject (bot) {
 module.exports = {
   pathfinder: inject,
   Movements: require('./lib/movements'),
-  goals: require('./lib/goals')
+  goals: require('./lib/goals'),
+  createHuman: require('./lib/human').createHuman
 }

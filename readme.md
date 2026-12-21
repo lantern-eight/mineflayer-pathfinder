@@ -143,6 +143,53 @@ How many milliseconds per tick are allocated to thinking.
 The search limiting radius, in blocks, if `-1` the search is not limited by distance.
  * `Default` - `-1`
 
+# Human-like walking
+
+`createHuman(bot, options)` returns a controller that walks routes the way a player does. The pathfinder only plans the route; the controller then follows it by pure pursuit (corners become curves, the bot never snaps to block centres), turns the head in discrete mouse-like gestures on the 0.15° sensitivity grid, starts sprinting and sprint-jumping with human delays and rates, and coasts to a stop at the goal instead of braking on it. Reaction time, base pitch, glances and strafing are per-bot personality traits drawn from a seed. It walks, steps up single blocks and drops down; it does not dig, place, swim or parkour.
+
+```js
+const { createHuman } = require('mineflayer-pathfinder')
+
+const human = createHuman(bot, { seed: 42 })
+await human.walkTo(new Vec3(10.5, 64, -20.5), { faceAt: npc.position.offset(0, 1.62, 0) })
+```
+
+### createHuman(bot, options)
+ * `bot` - the bot; the pathfinder plugin is loaded if it is not yet
+ * `options` - optional:
+   * `seed` - number; the same seed reproduces the same personality and noise
+   * `personality` - overrides for any trait listed under `human.personality`
+   * `movements` - Movements instance used for planning (default: a walking-only instance that does not dig, place, tower or parkour)
+   * `thinkTimeout` - planning timeout in ms (default: `bot.pathfinder.thinkTimeout`)
+   * `setback` - `false` to disable the setback guard, or overrides for `{ trip: 3, window: 2500, hold: 8000, quiet: 3000 }`: `trip` forced moves (server teleports, see mineflayer's `forcedMove`) within `window` ms end the walk in progress with `setback`, release the controls and hold the controller for `hold` ms; the hold ends only after `quiet` ms without a forced move and with the bot on the ground
+ * `Returns` - a `Human`
+
+### human.walkTo(goal, options)
+Walks to `goal` (a Vec3 at feet level) and returns a Promise that resolves once the bot has come to a stop there. The goal is `goal`'s block column within a block of its level. Planning runs in tick-sized slices and never blocks the event loop for longer than one. A goal the search cannot reach is walked as far as the closest reachable point before the Promise rejects with `no path`. Also rejects with `stuck`, `walk timed out`, `head did not settle` (see `faceAt`), `superseded` (a newer `walkTo` was issued), `stopped` or `setback` (the setback guard holds the controller; see `human.held`). The controller drives the bot from physics ticks, so with `bot.physicsEnabled` set to `false` it cannot move it at all and rejects straight away instead of standing still until the timeout. A `walkTo` for the goal already in flight (within half a block) with the same options returns that walk's Promise instead of superseding it, so re-issuing a goal on a timer keeps the walk going; different options supersede it. `stop()` ends the walk in flight, so a `walkTo` issued right after it starts fresh.
+ * `options` - optional:
+   * `radius` - stop within this distance of the goal (default: the personality's `stopRadius`)
+   * `timeout` - ms (default `60000`)
+   * `faceAt` - Vec3 to look at once arrived (an entity's eyes, a block); the Promise resolves after the look settles, and rejects with `head did not settle` if physics ticks stop before it does (a kick, an unloaded chunk, `bot.physicsEnabled = false`)
+
+### human.lookAt(point, options)
+Turns the head to `point` after a reaction delay and resolves once it has settled. Rejects straight away when `bot.physicsEnabled` is `false`, because the head only moves on a physics tick. Rejects with `setback` while `human.held` is true. Rejects with `head did not settle` if physics ticks stop before it does (a kick, an unloaded chunk, `bot.physicsEnabled` turned off mid-look): the wait is capped at `settleMs + 2000` ms.
+ * `options.settleMs` - how long the head must be still (default `300`)
+
+### human.stop()
+Aborts the walk in progress (its Promise rejects with `stopped`) and releases the head.
+
+### human.active
+Set to `false` to suspend the controller without dropping its state.
+
+### human.held
+`true` while the setback guard holds the controller: `walkTo` and `lookAt` reject with `setback` until the server has stopped forcing the bot's position. A server that keeps teleporting a player counts every answer against it, so the controller stands still instead of walking through the corrections.
+
+### human.route
+Waypoints of the walk in progress, or of the last one.
+
+### human.personality
+The traits in use: `basePitch` (radians, positive looks down), `turnTime` (gesture duration scale, 1 = median), `sprints`, `sprintDelay` (s), `jumpRate` (sprint-jumps/s, 0 = never), `lookAhead` (blocks), `stopRadius` (blocks), `reaction` (s), `glanceRate` (glances/s, 0 = never), `strafe` (probability), `deadband` (radians of steering error tolerated before the next correction).
+
 # Movement class
 This class configures how pathfinder plans its paths. It configures things like block breaking or different costs for moves. This class can be extended to add or change how pathfinder calculates its moves.
 

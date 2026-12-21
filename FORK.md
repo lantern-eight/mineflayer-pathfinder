@@ -3,34 +3,34 @@
 `lantern-eight/mineflayer-pathfinder` is a fork of
 [PrismarineJS/mineflayer-pathfinder](https://github.com/PrismarineJS/mineflayer-pathfinder) kept for the
 [Mindcraft-CE Fair-Play Integration Fork](https://github.com/lantern-eight/mindcraft-ce), a Minecraft AI
-player for Java and Bedrock Edition. It carries work that isn't in an upstream release yet: our own walking,
-digging and swimming fixes, three of upstream's fixes from `master`, and three open pull requests by others,
-two of them for Bedrock. Mindcraft installs it from a tag of the `integration` branch.
+player for Java and Bedrock Edition. It carries work that isn't in an upstream release yet: what upstream
+`master` has gained since release 2.4.5, our own walking, digging and swimming fixes, and three open pull
+requests by others, two of them for Bedrock. Mindcraft installs it from a tag of the `integration` branch.
 
-It is built on release 2.4.5 (tag `2.4.5`), not on upstream `master`. Mindcraft-CE patches the pathfinder
-(`patches/mineflayer-pathfinder+2.4.5.patch`), and that patch is made for 2.4.5. `master` has gone on since
-with changes to how routes are planned and walked, so moving to it would change how the bot walks; that is a
-step of its own, not part of a fix. The three `master` commits taken are copied onto 2.4.5 (cherry-picked)
-and named as such below.
+It is built on upstream `master` at `0eb15c1`. Release 2.4.5 is the newest on npm, and `master` is 21 commits
+past it with the package version still 2.4.5: a search that keeps its cheapest node first (#369), water plants
+and waterlogged blocks as water (#384), swimming up and out onto a bank (#394), no diagonal cuts round a
+corner and no diagonal jumps up (#393), `goto` rejecting a goal it has no path to where it resolved, and
+`stop()` doing nothing while idle (#375), doors and gates walked through their middle (#372), and
+`createHuman`, a walker of its own that Mindcraft doesn't call (#374 and after). Until 2026-12-21 this
+fork stood on release 2.4.5 with three of those commits copied onto it; it moved because every fix here is cut
+from `master`, and on a release each had to be copied in by hand.
+
+Mindcraft-CE patches the pathfinder (`patches/mineflayer-pathfinder+2.4.5.patch`, named for the package
+version). Mindcraft keeps that patch made for this branch's code.
 
 ## Branches
 
 | Branch | What it is |
 |---|---|
 | `master` | Upstream's `master`, exactly. Never committed to |
-| `integration` | Release 2.4.5 plus everything below, for both editions. Mindcraft pins its tags. Changes come in by merge only |
+| `integration` | Upstream `master` plus everything below, for both editions. Mindcraft pins its tags. Changes come in by merge only |
 | `fix/<name>` | One fix of ours, cut from upstream `master`, offered upstream as a pull request |
-
-A `fix/<name>` branch is cut from `master`, so merging it here would bring `master` in with it. Until the base
-moves, its commits come into `integration` on a branch cut from `integration` (see Working Here).
 
 ## Changes on `integration`
 
 | Change | From | Upstream | Edition | Leaves when |
 |---|---|---|---|---|
-| The search's list of nodes keeps its cheapest node first, so a route is the cheapest one found | upstream `master` commit, cherry-picked | [#369](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/369) merged, not released | both | a release has #369 |
-| Seagrass, kelp, bubble columns and waterlogged blocks count as water | upstream `master` commit, cherry-picked | [#384](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/384) merged, not released | both | a release has #384 |
-| Swimming up and climbing out of water onto a bank are planned, so a bot under a ledge has a way up | upstream `master` commit, cherry-picked | [#394](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/394) merged, not released | both | a release has #394 |
 | Blocks are classified by `defaultState` where there is no `minStateId` (Bedrock), so fences, carpets and empty blocks are known there | @Pix3lPirat3's PR, head `c9c3a8c` | [#388](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/388) open | Bedrock | a release has #388 |
 | The pathfinder removes only its own listeners for the end of a dig, not every plugin's | @liquidtoy001's PR, head `1a4a906` | [#403](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/403) open | both | a release has #403 |
 | A path reset while the bot backs up to an edge lets go of back and sneak | @Pix3lPirat3's PR, head `8ea37fa` | [#407](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/407) open | both | a release has #407 |
@@ -70,24 +70,23 @@ Every row's long story (what the bot did without it) is in its pull request.
 | Tag | Date | What changed |
 |---|---|---|
 | `v2.4.5-int.1` | 2026-12-21 | First tag of `integration`: `release-2.4.5-fixes` (Java) and `bedrock-combined` (Bedrock) in one. Same code as `bedrock-combined` (`3f72b8a`); for Java that adds #388, #406 and #426, each of which acts only on Bedrock |
+| `v2.4.5-int.2` | 2026-12-21 | The base moves from release 2.4.5 to upstream `master` (`0eb15c1`). New to the fork from it: #375 (`goto` rejects with `NoPath` where it resolved; `stop()` while idle is not kept for the next goal), #393 (diagonal moves), #372 (doorways), #351 (the placement cost of a bridged block is read from the right block), `GoalBreakBlock.isEnd`, `createHuman`, and vec3 0.2.0. Every change in the table above is as it was |
 
 ## Working Here
 
 - **Remotes:** `origin` is this fork, `upstream` is PrismarineJS/mineflayer-pathfinder.
-- **Upstream moved:** `git fetch upstream`, `git push origin upstream/master:master`. `integration` takes a new
-  release tag, not `master`, and moving to it means redoing Mindcraft-CE's patch for it in Mindcraft. A row
-  upstream has merged is marked "merged upstream" and taken out at the next tag.
-- **A new fix:** branch `fix/<name>` from `upstream/master` with a test; that is what is offered upstream. For
-  `integration`, cut a branch from `integration`, put the same change on it (`git cherry-pick -x`, or by hand
-  where 2.4.5's lines differ), `git merge --no-ff` it into `integration`, and add its row here in the same
-  merge. Offer the fix upstream once a Mindcraft release has it.
-- **Someone else's pull request:** `git fetch upstream pull/<n>/head:pr/<n>`. A pull request made on `master`
-  goes in the same way as a fix: its own commits on a branch from `integration`, merged, with a row naming the
-  head commit taken. If the pull request moves on, take its new commits the same way.
+- **Upstream moved:** `git fetch upstream`, `git push origin upstream/master:master`, then merge `master` (or the
+  new release tag) into `integration`. A row upstream has merged is marked "merged upstream" and taken out at the
+  next tag. A change to how routes are planned or walked changes how Mindcraft's bot walks, and Mindcraft-CE's
+  patch is made again for the new code, so Mindcraft tests the new tag on its routes before it pins it.
+- **A new fix:** branch `fix/<name>` from `upstream/master` with a test, then `git merge --no-ff fix/<name>` into
+  `integration` and add its row here in the same merge. Offer it upstream once a Mindcraft release has it.
+- **Someone else's pull request:** `git fetch upstream pull/<n>/head:pr/<n>`, merge `pr/<n>` into `integration`,
+  add a row naming the head commit taken. If the pull request moves on, merge its new head.
 - **Release:** tag the `integration` tip `v<package version>-int.<n>` (annotated, never moved; `<n>` starts at 1 for each upstream version and counts up), add a row
   under Releases, push the branch and the tag, then point Mindcraft's `package.json` at the tag.
 - **Testing:** `npm install`, then `npx mocha` (offline: the tests run their own small protocol server, no game
-  server). `npx standard` for lint. Release 2.4.5 fails two tests on its own (`GoalFollow`, which reads a
-  missing entity, and `canPathWithBreakingObstructed`); `integration` fails only `GoalFollow`.
+  server). `npx standard` for lint. `integration` on `master` passes all 173; on release 2.4.5 it failed one
+  (`GoalFollow`, which read a missing entity; `master`'s tests fixed it).
 
 The system across all the forks is described in Mindcraft's `docs/library-forks.md`.
