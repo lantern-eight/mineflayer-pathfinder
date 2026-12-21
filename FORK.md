@@ -72,6 +72,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 |---|---|---|
 | `v2.4.5-int.1` | 2026-12-21 | First tag of `integration`: `release-2.4.5-fixes` (Java) and `bedrock-combined` (Bedrock) in one. Same code as `bedrock-combined` (`3f72b8a`); for Java that adds #388, #406 and #426, each of which acts only on Bedrock |
 | `v2.4.5-int.2` | 2026-12-21 | The base moves from release 2.4.5 to upstream `master` (`0eb15c1`). New to the fork from it: #375 (`goto` rejects with `NoPath` where it resolved; `stop()` while idle is not kept for the next goal), #393 (diagonal moves), #372 (doorways), #351 (the placement cost of a bridged block is read from the right block), `GoalBreakBlock.isEnd`, `createHuman`, and vec3 0.2.0. Every change in the table above is as it was |
+| `v2.4.5-int.3` | 2026-12-21 | `fix/pass-ice-balls`: an ice ball in flight (Java Edition 26.4's new thrown thing) is passed through like a snowball, so it no longer holds up a dig or a placement in its cell. Nothing else changed |
 
 ## Working Here
 
