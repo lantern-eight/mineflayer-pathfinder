@@ -62,6 +62,7 @@ version). Mindcraft keeps that patch made for this branch's code.
 | A path planned again while the bot is in the air waits for it to land | our fix `fix/plan-after-landing` | [#444](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/444) open | both | a release has #444 |
 | With a goal and no route to walk this tick, the bot lets go of the walking keys and stands | our fix `fix/stand-without-a-route` | [#445](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/445) open | both | a release has #445 |
 | No block is placed under the next cell from a ladder or vine cell, where backing to the edge climbs out of reach | our fix `fix/no-bridge-from-climbables` | [#448](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/448) open | both | a release has #448 |
+| An ice ball in flight (Java 26.4) is passed through like a snowball, so it doesn't hold up a dig or a placement in its cell | our fix `fix/pass-ice-balls` | not offered yet | Java | a release has it |
 
 Every row's long story (what the bot did without it) is in its pull request.
 
