@@ -63,6 +63,7 @@ version). Mindcraft keeps that patch made for this branch's code.
 | With a goal and no route to walk this tick, the bot lets go of the walking keys and stands | our fix `fix/stand-without-a-route` | [#445](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/445) open | both | a release has #445 |
 | No block is placed under the next cell from a ladder or vine cell, where backing to the edge climbs out of reach | our fix `fix/no-bridge-from-climbables` | [#448](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/448) open | both | a release has #448 |
 | An ice ball in flight (Java 26.4) is passed through like a snowball, so it doesn't hold up a dig or a placement in its cell | our fix `fix/pass-ice-balls` | not offered yet | Java | a release has it |
+| A bot that has arrived at an entity it follows goes on when the entity, having moved less than the range, stands out of that range | our fix `fix/follow-from-where-it-is` | [#451](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/451) open | both | a release has it |
 
 Every row's long story (what the bot did without it) is in its pull request.
 
@@ -88,7 +89,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 - **Release:** tag the `integration` tip `v<package version>-int.<n>` (annotated, never moved; `<n>` starts at 1 for each upstream version and counts up), add a row
   under Releases, push the branch and the tag, then point Mindcraft's `package.json` at the tag.
 - **Testing:** `npm install`, then `npx mocha` (offline: the tests run their own small protocol server, no game
-  server). `npx standard` for lint. `integration` on `master` passes all 173; on release 2.4.5 it failed one
+  server). `npx standard` for lint. `integration` on `master` passes all of them (178 at `v2.4.5-int.4`); on release 2.4.5 it failed one
   (`GoalFollow`, which read a missing entity; `master`'s tests fixed it).
 
 The system across all the forks is described in Mindcraft's `docs/library-forks.md`.

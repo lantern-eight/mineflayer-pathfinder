@@ -1794,6 +1794,25 @@ describe('pathfinder util functions', function () {
       delete performance.now
     }
   })
+
+  it('goes on after an entity that moved less than the range it is followed at', async function () {
+    this.timeout(10000)
+    bot.entity.position = spawnPos.clone()
+    const entity = { position: new Vec3(8.5, 1, 3.5) }
+    bot.pathfinder.setGoal(new goals.GoalFollow(entity, 2), true)
+    const within = async (what) => {
+      for (let i = 0; i < 80; i++) {
+        if (bot.entity.position.floored().distanceTo(entity.position.floored()) <= 2) return
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      assert.fail(`${what}: the bot at ${bot.entity.position}, the entity at ${entity.position}`)
+    }
+    await within('to the entity')
+    await new Promise(resolve => setTimeout(resolve, 500)) // arrived, and standing
+    entity.position = new Vec3(8.5, 1, 1.5)
+    await within('to where it was knocked')
+    bot.pathfinder.setGoal(null)
+  })
 })
 
 describe('pathfinder Movement', function () {

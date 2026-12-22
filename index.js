@@ -791,6 +791,8 @@ function inject (bot) {
             bot.emit('goal_reached', stateGoal)
             stateGoal = null
             fullStop()
+          } else if (stateGoal.hasLeft?.(bot.entity.position.floored())) {
+            resetPath('goal_moved', false)
           }
         } else if (!pathUpdated && !waitingToLand()) {
           const results = bot.pathfinder.getPathTo(stateMovements, stateGoal)
