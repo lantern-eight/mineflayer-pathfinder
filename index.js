@@ -652,6 +652,20 @@ function inject (bot) {
     return bot.entity.position.y < Math.floor(node.y) + 0.5
   }
 
+  // Is the bot still coming down onto a node from which the way goes on slantwise past a corner with nothing under it?
+  // It counts as close to the node from nearly a block over it. The next step taken from there, the speed it has carries
+  // it on across the node as it falls, and it comes down at the far edge at a run, with the drop inside the corner beside
+  // it. So it steers for the node until it stands there.
+  function comingDownByADrop () {
+    if (bot.entity.onGround || bot.entity.isInWater || path.length < 2) return false
+    const [node, next] = path
+    const dx = Math.floor(next.x) - Math.floor(node.x)
+    const dz = Math.floor(next.z) - Math.floor(node.z)
+    if (Math.abs(dx) !== 1 || Math.abs(dz) !== 1 || bot.entity.position.y - node.y < 0.01) return false
+    const drops = (x, z) => ![0, -1].some(y => bot.blockAt(node.floored().offset(x, y, z), false)?.boundingBox === 'block')
+    return drops(dx, 0) || drops(0, dz)
+  }
+
   // A jump up off the top of a ladder is made facing the way it goes: the top is a fifth of a block deep, less with a
   // trapdoor over it, and a bot that walks as it turns is off it before it has turned. True while the bot is turning.
   function turnsOnLadder (yaw, next) {
@@ -1009,7 +1023,7 @@ function inject (bot) {
     // reached closer than the bot's height allows: its head is against the roof. It is reached there, and the dig
     // of the roof, the next step, begins. Otherwise the bot pressed against the roof until it drowned.
     const underRoof = bot.entity.isInWater && dy > 0 && dy < 1 && headAgainstRoof()
-    if (Math.abs(dx) <= 0.35 && Math.abs(dz) <= 0.35 && Math.abs(dy) < (bot.entity.isInWater && dy > 0 && !underRoof ? 0.25 : 1) && !climbingOntoLadder()) {
+    if (Math.abs(dx) <= 0.35 && Math.abs(dz) <= 0.35 && Math.abs(dy) < (bot.entity.isInWater && dy > 0 && !underRoof ? 0.25 : 1) && !climbingOntoLadder() && !comingDownByADrop()) {
       // arrived at next point
       lastNodeTime = performance.now()
       if (stopPathing) {
