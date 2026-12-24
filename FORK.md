@@ -64,6 +64,8 @@ version). Mindcraft keeps that patch made for this branch's code.
 | No block is placed under the next cell from a ladder or vine cell, where backing to the edge climbs out of reach | our fix `fix/no-bridge-from-climbables` | [#448](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/448) open | both | a release has #448 |
 | An ice ball in flight (Java 26.4) is passed through like a snowball, so it doesn't hold up a dig or a placement in its cell | our fix `fix/pass-ice-balls` | not offered yet | Java | a release has it |
 | A bot that has arrived at an entity it follows goes on when the entity, having moved less than the range, stands out of that range | our fix `fix/follow-from-where-it-is` | [#451](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/451) open | both | a release has it |
+| A step that places a block is given up after 3.5 seconds without progress until its click is sent, as every other step is: a bot knocked out of the column it was building in pressed its keys for good | our fix `fix/stuck-before-placing` | not offered yet | both | a release has it |
+| The bot steps onto the top of a ladder that ends a block under the floor above, and jumps from there: it took itself to be on it while it hung on the ladder, let go and slid down again | our fix `fix/step-onto-ladder-top` | not offered yet | both | a release has it |
 
 Every row's long story (what the bot did without it) is in its pull request.
 
@@ -75,6 +77,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 | `v2.4.5-int.2` | 2026-12-21 | The base moves from release 2.4.5 to upstream `master` (`0eb15c1`). New to the fork from it: #375 (`goto` rejects with `NoPath` where it resolved; `stop()` while idle is not kept for the next goal), #393 (diagonal moves), #372 (doorways), #351 (the placement cost of a bridged block is read from the right block), `GoalBreakBlock.isEnd`, `createHuman`, and vec3 0.2.0. Every change in the table above is as it was |
 | `v2.4.5-int.3` | 2026-12-21 | `fix/pass-ice-balls`: an ice ball in flight (Java Edition 26.4's new thrown thing) is passed through like a snowball, so it no longer holds up a dig or a placement in its cell. Nothing else changed |
 | `v2.4.5-int.4` | 2026-12-22 | `fix/follow-from-where-it-is`: a bot doesn't stand out of range of an entity it follows. Nothing else |
+| `v2.4.5-int.5` | 2026-12-24 | Out of a shaft by a ladder that ends a block under the rim (`fix/step-onto-ladder-top`), and a placing step has the time limit of any other (`fix/stuck-before-placing`). Nothing else |
 
 ## Working Here
 
@@ -90,7 +93,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 - **Release:** tag the `integration` tip `v<package version>-int.<n>` (annotated, never moved; `<n>` starts at 1 for each upstream version and counts up), add a row
   under Releases, push the branch and the tag, then point Mindcraft's `package.json` at the tag.
 - **Testing:** `npm install`, then `npx mocha` (offline: the tests run their own small protocol server, no game
-  server). `npx standard` for lint. `integration` on `master` passes all of them (178 at `v2.4.5-int.4`); on release 2.4.5 it failed one
+  server). `npx standard` for lint. `integration` on `master` passes all of them (186 at `v2.4.5-int.5`); on release 2.4.5 it failed one
   (`GoalFollow`, which read a missing entity; `master`'s tests fixed it).
 
 The system across all the forks is described in Mindcraft's `docs/library-forks.md`.
