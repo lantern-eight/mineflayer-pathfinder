@@ -66,6 +66,7 @@ version). Mindcraft keeps that patch made for this branch's code.
 | A bot that has arrived at an entity it follows goes on when the entity, having moved less than the range, stands out of that range | our fix `fix/follow-from-where-it-is` | [#451](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/451) open | both | a release has it |
 | A step that places a block is given up after 3.5 seconds without progress until its click is sent, as every other step is: a bot knocked out of the column it was building in pressed its keys for good | our fix `fix/stuck-before-placing` | not offered yet | both | a release has it |
 | The bot steps onto the top of a ladder that ends a block under the floor above, and jumps from there: it took itself to be on it while it hung on the ladder, let go and slid down again | our fix `fix/step-onto-ladder-top` | not offered yet | both | a release has it |
+| Coming down onto a node from which the way goes on slantwise past a corner with nothing under it, the bot steers for the node until it stands there: it took the next step in the air, landed at the far edge at a run and went over | our fix `take/land-before-a-corner`, cut from `integration` | not offered yet | both | a release has it |
 
 Every row's long story (what the bot did without it) is in its pull request.
 
@@ -78,6 +79,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 | `v2.4.5-int.3` | 2026-12-21 | `fix/pass-ice-balls`: an ice ball in flight (Java Edition 26.4's new thrown thing) is passed through like a snowball, so it no longer holds up a dig or a placement in its cell. Nothing else changed |
 | `v2.4.5-int.4` | 2026-12-22 | `fix/follow-from-where-it-is`: a bot doesn't stand out of range of an entity it follows. Nothing else |
 | `v2.4.5-int.5` | 2026-12-24 | Out of a shaft by a ladder that ends a block under the rim (`fix/step-onto-ladder-top`), and a placing step has the time limit of any other (`fix/stuck-before-placing`). Nothing else |
+| `v2.4.5-int.6` | 2026-12-24 | The bot lands before it turns past a drop (`take/land-before-a-corner`). Nothing else |
 
 ## Working Here
 
@@ -93,7 +95,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 - **Release:** tag the `integration` tip `v<package version>-int.<n>` (annotated, never moved; `<n>` starts at 1 for each upstream version and counts up), add a row
   under Releases, push the branch and the tag, then point Mindcraft's `package.json` at the tag.
 - **Testing:** `npm install`, then `npx mocha` (offline: the tests run their own small protocol server, no game
-  server). `npx standard` for lint. `integration` on `master` passes all of them (186 at `v2.4.5-int.5`); on release 2.4.5 it failed one
+  server). `npx standard` for lint. `integration` on `master` passes all of them (192 at `v2.4.5-int.6`); on release 2.4.5 it failed one
   (`GoalFollow`, which read a missing entity; `master`'s tests fixed it).
 
 The system across all the forks is described in Mindcraft's `docs/library-forks.md`.
