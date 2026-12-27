@@ -69,6 +69,7 @@ version). Mindcraft keeps that patch made for this branch's code.
 | Coming down onto a node from which the way goes on slantwise past a corner with nothing under it, the bot steers for the node until it stands there: it took the next step in the air, landed at the far edge at a run and went over | our fix `fix/land-before-a-corner`; merged here as `take/land-before-a-corner`, cut from `integration` | [#454](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/454) open | both | a release has it |
 | `GoalLookAtBlock` measures from the bot's eyes in the middle of its cell: from beside a block at head height, its east and south faces counted as out of sight, so a tunnel dug west or north took a step back before each block | @Kizuno18's PR, head `d73ca05` | [#441](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/441) open | both | a release has #441 |
 | A gate or door someone opened while the bot walked up to it is walked through, not clicked shut | @NikonP's PR, head `246a1a8` | [#395](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/395) open | both | a release has #395 |
+| The same on Bedrock, which keeps a gate's state as `open_bit`; and a step marked `closing`, which is there to shut a gate behind the bot, is still clicked | our fix `fix/skip-open-gate-by-edition`, cut from #395 | not offered yet: it goes on top of #395 | both | a release has #395 and it |
 
 Every row's long story (what the bot did without it) is in its pull request.
 
@@ -82,6 +83,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 | `v2.4.5-int.4` | 2026-12-22 | `fix/follow-from-where-it-is`: a bot doesn't stand out of range of an entity it follows. Nothing else |
 | `v2.4.5-int.5` | 2026-12-24 | Out of a shaft by a ladder that ends a block under the rim (`fix/step-onto-ladder-top`), and a placing step has the time limit of any other (`fix/stuck-before-placing`). Nothing else |
 | `v2.4.5-int.6` | 2026-12-24 | The bot lands before it turns past a drop (`take/land-before-a-corner`). Nothing else |
+| `v2.4.5-int.7` | 2026-12-27 | A block at head height right beside the bot is in view on all four sides (#441), and a gate or door that is open by the time the bot gets to it isn't clicked shut (#395, with `fix/skip-open-gate-by-edition`). Nothing else |
 
 ## Working Here
 
@@ -97,7 +99,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 - **Release:** tag the `integration` tip `v<package version>-int.<n>` (annotated, never moved; `<n>` starts at 1 for each upstream version and counts up), add a row
   under Releases, push the branch and the tag, then point Mindcraft's `package.json` at the tag.
 - **Testing:** `npm install`, then `npx mocha` (offline: the tests run their own small protocol server, no game
-  server). `npx standard` for lint. `integration` on `master` passes all of them (192 at `v2.4.5-int.6`); on release 2.4.5 it failed one
+  server). `npx standard` for lint. `integration` on `master` passes all of them (198 at `v2.4.5-int.7`); on release 2.4.5 it failed one
   (`GoalFollow`, which read a missing entity; `master`'s tests fixed it).
 
 The system across all the forks is described in Mindcraft's `docs/library-forks.md`.
