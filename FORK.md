@@ -4,7 +4,7 @@
 [PrismarineJS/mineflayer-pathfinder](https://github.com/PrismarineJS/mineflayer-pathfinder) kept for the
 [Mindcraft-CE Fair-Play Integration Fork](https://github.com/lantern-eight/mindcraft-ce), a Minecraft AI
 player for Java and Bedrock Edition. It carries work that isn't in an upstream release yet: what upstream
-`master` has gained since release 2.4.5, our own walking, digging and swimming fixes, and three open pull
+`master` has gained since release 2.4.5, our own walking, digging and swimming fixes, and five open pull
 requests by others, two of them for Bedrock. Mindcraft installs it from a tag of the `integration` branch.
 
 It is built on upstream `master` at `0eb15c1`. Release 2.4.5 is the newest on npm, and `master` is 21 commits
@@ -67,6 +67,7 @@ version). Mindcraft keeps that patch made for this branch's code.
 | A step that places a block is given up after 3.5 seconds without progress until its click is sent, as every other step is: a bot knocked out of the column it was building in pressed its keys for good | our fix `fix/stuck-before-placing` | [#452](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/452) open | both | a release has it |
 | The bot steps onto the top of a ladder that ends a block under the floor above, and jumps from there: it took itself to be on it while it hung on the ladder, let go and slid down again | our fix `fix/step-onto-ladder-top` | [#453](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/453) open | both | a release has it |
 | Coming down onto a node from which the way goes on slantwise past a corner with nothing under it, the bot steers for the node until it stands there: it took the next step in the air, landed at the far edge at a run and went over | our fix `fix/land-before-a-corner`; merged here as `take/land-before-a-corner`, cut from `integration` | [#454](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/454) open | both | a release has it |
+| `GoalLookAtBlock` measures from the bot's eyes in the middle of its cell: from beside a block at head height, its east and south faces counted as out of sight, so a tunnel dug west or north took a step back before each block | @Kizuno18's PR, head `d73ca05` | [#441](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/441) open | both | a release has #441 |
 
 Every row's long story (what the bot did without it) is in its pull request.
 
