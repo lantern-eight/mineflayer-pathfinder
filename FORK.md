@@ -68,6 +68,7 @@ version). Mindcraft keeps that patch made for this branch's code.
 | The bot steps onto the top of a ladder that ends a block under the floor above, and jumps from there: it took itself to be on it while it hung on the ladder, let go and slid down again | our fix `fix/step-onto-ladder-top` | [#453](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/453) open | both | a release has it |
 | Coming down onto a node from which the way goes on slantwise past a corner with nothing under it, the bot steers for the node until it stands there: it took the next step in the air, landed at the far edge at a run and went over | our fix `fix/land-before-a-corner`; merged here as `take/land-before-a-corner`, cut from `integration` | [#454](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/454) open | both | a release has it |
 | `GoalLookAtBlock` measures from the bot's eyes in the middle of its cell: from beside a block at head height, its east and south faces counted as out of sight, so a tunnel dug west or north took a step back before each block | @Kizuno18's PR, head `d73ca05` | [#441](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/441) open | both | a release has #441 |
+| A gate or door someone opened while the bot walked up to it is walked through, not clicked shut | @NikonP's PR, head `246a1a8` | [#395](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/395) open | both | a release has #395 |
 
 Every row's long story (what the bot did without it) is in its pull request.
 
