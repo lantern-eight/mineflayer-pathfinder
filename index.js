@@ -534,8 +534,10 @@ function inject (bot) {
         // A useOne only means "make this door/gate open". Another player may open it while the
         // bot walks up, so re-read the block: clicking an already-open door toggles it shut in
         // the bot's face (a replan at best, a stall in the doorway at worst). Mark the node done.
+        // A step marked `closing` is there to shut an open gate behind the bot, so it is clicked.
+        // Java keeps a gate's state as `open`, Bedrock as `open_bit`.
         const props = refBlock && refBlock.getProperties ? refBlock.getProperties() : null
-        const alreadyOpen = props && (props.open === true || props.open === 'true')
+        const alreadyOpen = props && !placingBlock.closing && (props.open === true || props.open === 'true' || Number(props.open_bit) === 1)
         if (alreadyOpen && stateMovements.openable.has(refBlock.type)) {
           placingBlock = nextPoint.toPlace.shift()
           if (!placingBlock) {
