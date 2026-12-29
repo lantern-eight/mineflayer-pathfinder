@@ -67,6 +67,7 @@ version). Mindcraft keeps that patch made for this branch's code.
 | A step that places a block is given up after 3.5 seconds without progress until its click is sent, as every other step is: a bot knocked out of the column it was building in pressed its keys for good | our fix `fix/stuck-before-placing` | [#452](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/452) open | both | a release has it |
 | The bot steps onto the top of a ladder that ends a block under the floor above, and jumps from there: it took itself to be on it while it hung on the ladder, let go and slid down again | our fix `fix/step-onto-ladder-top` | [#453](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/453) open | both | a release has it |
 | The same before a jump across a gap from a ladder's top; and no jump is planned from a ladder the bot still hangs on, where there is nothing to jump from | our fix `fix/jump-from-ladder-top`, cut from `fix/step-onto-ladder-top` | not offered yet: it goes on top of #453 | both | a release has #453 and it |
+| The bot steps onto a ladder on an east or west wall from beside it: it steered for a spot right by the wall, ran into the ladder's own edge, and stood there | our fix `fix/step-onto-a-ladder-from-beside` | not offered yet | both | a release has it |
 | Coming down onto a node from which the way goes on slantwise past a corner with nothing under it, the bot steers for the node until it stands there: it took the next step in the air, landed at the far edge at a run and went over | our fix `fix/land-before-a-corner`; merged here as `take/land-before-a-corner`, cut from `integration` | [#454](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/454) open | both | a release has it |
 | `GoalLookAtBlock` measures from the bot's eyes in the middle of its cell: from beside a block at head height, its east and south faces counted as out of sight, so a tunnel dug west or north took a step back before each block | @Kizuno18's PR, head `d73ca05` | [#441](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/441) open | both | a release has #441 |
 | A gate or door someone opened while the bot walked up to it is walked through, not clicked shut | @NikonP's PR, head `246a1a8` | [#395](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/395) open | both | a release has #395 |
@@ -86,6 +87,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 | `v2.4.5-int.6` | 2026-12-24 | The bot lands before it turns past a drop (`take/land-before-a-corner`). Nothing else |
 | `v2.4.5-int.7` | 2026-12-27 | A block at head height right beside the bot is in view on all four sides (#441), and a gate or door that is open by the time the bot gets to it isn't clicked shut (#395, with `fix/skip-open-gate-by-edition`). Nothing else |
 | `v2.4.5-int.8` | 2026-12-29 | From the top of a ladder the bot jumps across a gap, where it slid back down again and again (`fix/jump-from-ladder-top`). Nothing else |
+| `v2.4.5-int.9` | 2026-12-29 | The bot gets onto a ladder from beside it, whichever wall it hangs on (`fix/step-onto-a-ladder-from-beside`). Nothing else |
 
 ## Working Here
 
@@ -101,7 +103,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 - **Release:** tag the `integration` tip `v<package version>-int.<n>` (annotated, never moved; `<n>` starts at 1 for each upstream version and counts up), add a row
   under Releases, push the branch and the tag, then point Mindcraft's `package.json` at the tag.
 - **Testing:** `npm install`, then `npx mocha` (offline: the tests run their own small protocol server, no game
-  server). `npx standard` for lint. `integration` on `master` passes all of them (202 at `v2.4.5-int.8`); on release 2.4.5 it failed one
+  server). `npx standard` for lint. `integration` on `master` passes all of them (214 at `v2.4.5-int.9`); on release 2.4.5 it failed one
   (`GoalFollow`, which read a missing entity; `master`'s tests fixed it).
 
 The system across all the forks is described in Mindcraft's `docs/library-forks.md`.

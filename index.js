@@ -677,6 +677,21 @@ function inject (bot) {
     return true
   }
 
+  // Where to walk for a step onto a ladder from the cell beside it, or null for any other step. The node is by the wall the
+  // ladder hangs on, and the ladder is a fifth of a block thick: steering for it from the side, the bot ran into the
+  // ladder's edge and never got in front of it. So it makes for the open part of the cell, and once it is in there for
+  // the wall, which is what it climbs by.
+  function besideLadder (p, next) {
+    if (bot.entity.isInWater) return null // it swims up instead
+    const cell = new Vec3(Math.floor(next.x), Math.floor(p.y + 0.2), Math.floor(next.z))
+    if (Math.abs(cell.x - Math.floor(p.x)) + Math.abs(cell.z - Math.floor(p.z)) !== 1) return null
+    const ladder = bot.blockAt(cell, false)
+    if (ladder?.type !== ladderId || !ladder.shapes[0]) return null
+    const [x1, , z1, x2, , z2] = ladder.shapes[0]
+    const open = (low, high) => 0.5 + 0.1 * Math.sign(1 - low - high)
+    return cell.offset(open(x1, x2), 0, open(z1, z2))
+  }
+
   function stop () {
     stopPathing = false
     stateGoal = null
@@ -1072,12 +1087,15 @@ function inject (bot) {
     // keep it sprinting for some ticks after the bot lets go, and carry it out over the column.
     const sprintable = stateMovements.allowSprinting && !(path.length > 1 && vineDrop(nextPoint, path[1]))
     if (turnsOnLadder(Math.atan2(-dx, -dz), nextPoint)) return
-    bot.look(Math.atan2(-dx, -dz), 0)
+    const onto = besideLadder(p, nextPoint)
+    bot.look(onto ? Math.atan2(p.x - onto.x, p.z - onto.z) : Math.atan2(-dx, -dz), 0)
     bot.setControlState('forward', true)
     bot.setControlState('jump', false)
 
     if (!bot.entity.isInWater) sinking = false
-    if (bot.entity.isInWater) {
+    if (onto) {
+      bot.setControlState('sprint', false)
+    } else if (bot.entity.isInWater) {
       // Swimming up, the bot keeps steering for the middle of the cell above until it is well inside it: the way up
       // may be a hole one block wide, and a bot 0.6 wide fits through that within 0.2 of the middle.
       const near = dy > 0 ? 0.15 : 0.35
