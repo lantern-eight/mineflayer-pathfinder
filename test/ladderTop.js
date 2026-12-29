@@ -8,17 +8,17 @@ const { pathfinder, goals } = require('mineflayer-pathfinder')
 
 const VERSION = '1.21.4'
 
-// A bot at the bottom of a shaft one block wide in a block of stone, with a ladder up its south wall (z = 1) from the
-// floor at y = 60 to `top`. The stone goes up to y = 65, so the floor above is at y = 66. The bot has the game's own
-// physics and no server, and the clock is the test's: a tick is 50 ms. It turns its head by up to `turn` a tick.
-function shaft (top, turn) {
+// A bot at the bottom of a ladder that goes up from y = 60 to `top`, in the world whose stone `isStone` says. The bot has
+// the game's own physics and no server, and the clock is the test's: a tick is 50 ms. It turns its head by up to `turn`
+// a tick.
+function climber (isStone, top, turn) {
   const registry = require('minecraft-data')(VERSION)
   const Block = require('prismarine-block')(VERSION)
   const ladder = Block.fromProperties('ladder', { facing: 'north', waterlogged: false }, 0).stateId
   const world = {
     getBlock (pos) {
       const at = pos.floored()
-      let state = at.y <= 65 ? registry.blocksByName.stone.defaultState : 0
+      let state = isStone(at) ? registry.blocksByName.stone.defaultState : 0
       if (at.x === 0 && at.z === 0 && at.y >= 60) state = at.y <= top ? ladder : 0
       const b = Block.fromStateId(state, 0)
       b.position = at
@@ -76,7 +76,14 @@ function shaft (top, turn) {
   return bot
 }
 
-describe('climbing out of a ladder shaft', () => {
+// A shaft one block wide in a block of stone, with the ladder up its south wall (z = 1). The stone goes up to y = 65, so
+// the floor above is at y = 66.
+const shaft = (top, turn) => climber(at => at.y <= 65, top, turn)
+
+// A ladder on the north side of a wall, up to y = 64, and a floor to land on `gap` blocks from it, with its top at `to`.
+const acrossFrom = (gap, to, turn) => climber(at => at.y < 60 || (at.x === 0 && at.z === 1 && at.y < 73) || (Math.abs(at.x) <= 1 && at.z < -gap && at.y === to - 1), 64, turn)
+
+describe('climbing a ladder to its top', () => {
   const realNow = performance.now
   let clock
   beforeEach(() => {
@@ -92,6 +99,25 @@ describe('climbing out of a ladder shaft', () => {
         const resets = []
         bot.on('path_reset', reason => resets.push(reason))
         const goal = new goals.GoalBlock(2, 66, 0)
+        bot.pathfinder.setGoal(goal)
+        for (let tick = 0; tick < 200 && bot.pathfinder.goal; tick++) {
+          clock = (tick + 1) * 50
+          bot.emit('physicsTick')
+          await new Promise(resolve => setImmediate(resolve))
+        }
+        assert.deepStrictEqual(resets, [])
+        assert.ok(goal.isEnd(bot.entity.position.floored()), `the bot is at ${bot.entity.position}`)
+      })
+    }
+  }
+
+  for (const [what, to] of [['level with it', 65], ['a block under it', 64]]) {
+    for (const gap of [1, 2]) {
+      it(`jumps from it across a gap of ${gap} to a floor ${what}`, async () => {
+        const bot = acrossFrom(gap, to, Math.PI / 5)
+        const resets = []
+        bot.on('path_reset', reason => resets.push(reason))
+        const goal = new goals.GoalBlock(0, to, -1 - gap)
         bot.pathfinder.setGoal(goal)
         for (let tick = 0; tick < 200 && bot.pathfinder.goal; tick++) {
           clock = (tick + 1) * 50
