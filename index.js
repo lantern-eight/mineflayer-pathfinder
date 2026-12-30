@@ -66,6 +66,27 @@ function inject (bot) {
     return result
   }
 
+  const HALF_WIDTH = 0.3
+  // Whether the bot stands on a low block of a cell beside its own, its middle over a cell with nothing in it or under it.
+  // A carpet is no such block: the search takes it for part of the floor it lies on.
+  function isOnLowEdge (pos) {
+    if (!bot.entity.onGround) return false
+    const cell = pos.floored()
+    const height = pos.y - cell.y
+    if (height < 0.1) return false
+    if ([0, -1].some(dy => bot.blockAt(cell.offset(0, dy, 0))?.boundingBox !== 'empty')) return false
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const x = pos.x - cell.x - dx
+        const z = pos.z - cell.z - dz
+        const holds = ([x0, , z0, x1, y1, z1]) => Math.abs(y1 - height) < 0.01 &&
+          x + HALF_WIDTH > x0 && x - HALF_WIDTH < x1 && z + HALF_WIDTH > z0 && z - HALF_WIDTH < z1
+        if (bot.blockAt(cell.offset(dx, 0, dz))?.shapes?.some(holds)) return true
+      }
+    }
+    return false
+  }
+
   bot.pathfinder.getPathFromTo = function * (movements, startPos, goal, options = {}) {
     const optimizePath = options.optimizePath ?? true
     const resetEntityIntersects = options.resetEntityIntersects ?? true
@@ -80,7 +101,10 @@ function inject (bot) {
       const dy = startPos.y - p.y
       const b = bot.blockAt(p) // The block we are standing in
       // Offset the floored bot position by one if we are standing on a block that has not the full height but is solid
-      const offset = (b && dy > 0.001 && bot.entity.onGround && !stateMovements.emptyBlocks.has(b.type)) ? 1 : 0
+      let offset = (b && dy > 0.001 && bot.entity.onGround && !stateMovements.emptyBlocks.has(b.type)) ? 1 : 0
+      // Over the edge of a low block, a slab or the low side of stairs, with nothing under its own cell, the bot is held up by
+      // the block beside it, whose top the search counts as in the cell above
+      if (!offset && isOnLowEdge(startPos)) offset = 1
       start = new Move(p.x, p.y + offset, p.z, movements.countScaffoldingItems(), 0)
     }
     if (movements.allowEntityDetection) {
