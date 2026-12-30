@@ -68,6 +68,7 @@ version). Mindcraft keeps that patch made for this branch's code.
 | The bot steps onto the top of a ladder that ends a block under the floor above, and jumps from there: it took itself to be on it while it hung on the ladder, let go and slid down again | our fix `fix/step-onto-ladder-top` | [#453](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/453) open | both | a release has it |
 | The same before a jump across a gap from a ladder's top; and no jump is planned from a ladder the bot still hangs on, where there is nothing to jump from | our fix `fix/jump-from-ladder-top`, cut from `fix/step-onto-ladder-top` | not offered yet: it goes on top of #453 | both | a release has #453 and it |
 | The bot steps onto a ladder on an east or west wall from beside it: it steered for a spot right by the wall, ran into the ladder's own edge, and stood there | our fix `fix/step-onto-a-ladder-from-beside` | [#456](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/456) open | both | a release has it |
+| The bot gets down a ladder from the floor above: it stopped on the ladder's own thin top or stepped over the gap beside it, and got stuck there | our fix `fix/down-a-ladder` | not offered yet | both | a release has it |
 | A route ends in the cell the goal asks for: on the edge of a bed the bot was near enough to its last step to count as arrived, with its middle over the next cell, and planned that step again on every tick without taking it | our fix `fix/arrive-in-the-last-cell` | [#457](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/457) open | both | a release has it |
 | A way is found from the edge of a slab or of the low side of stairs, over a deep drop: the search began half a block under what the bot stands on, where the roof behind it was two blocks up, and found no way at all | our fix `fix/start-on-a-low-edge` | not offered: @Pix3lPirat3's [#411](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/411), open, mends the same | both | a release has #411, and `test/startOnLowEdge.js` passes on it |
 | Coming down onto a node from which the way goes on slantwise past a corner with nothing under it, the bot steers for the node until it stands there: it took the next step in the air, landed at the far edge at a run and went over | our fix `fix/land-before-a-corner`; merged here as `take/land-before-a-corner`, cut from `integration` | [#454](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/454) open | both | a release has it |
@@ -93,6 +94,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 | `v2.4.5-int.10` | 2026-12-29 | A bot on the edge of a bed goes on into the cell its route ends in (`fix/arrive-in-the-last-cell`). Nothing else |
 | `v2.4.5-int.11` | 2026-12-30 | A bot leaning over the edge of a slab or stairs finds its way back (`fix/start-on-a-low-edge`). Nothing else |
 | `v2.4.5-int.12` | 2026-12-30 | A route from the edge of a slab or stairs begins on that block, so it puts no block down against the air beside it (`fix/start-on-a-low-edge`, second commit). Nothing else |
+| `v2.4.5-int.13` | 2026-12-30 | The bot gets down a ladder through a hole in the floor (`fix/down-a-ladder`). Nothing else |
 
 ## Working Here
 
@@ -108,7 +110,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 - **Release:** tag the `integration` tip `v<package version>-int.<n>` (annotated, never moved; `<n>` starts at 1 for each upstream version and counts up), add a row
   under Releases, push the branch and the tag, then point Mindcraft's `package.json` at the tag.
 - **Testing:** `npm install`, then `npx mocha` (offline: the tests run their own small protocol server, no game
-  server). `npx standard` for lint. `integration` on `master` passes all of them (223 at `v2.4.5-int.12`); on release 2.4.5 it failed one
+  server). `npx standard` for lint. `integration` on `master` passes all of them (263 at `v2.4.5-int.13`); on release 2.4.5 it failed one
   (`GoalFollow`, which read a missing entity; `master`'s tests fixed it).
 
 The system across all the forks is described in Mindcraft's `docs/library-forks.md`.

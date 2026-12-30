@@ -724,6 +724,19 @@ function inject (bot) {
     return cell.offset(open(x1, x2), 0, open(z1, z2))
   }
 
+  // Where to be over a ladder for a step down onto it, or null for any other step. A ladder is a fifth of a block thick, and
+  // its top is stood on: between it and the floor on the other side is a gap a fifth of a block wider than the bot. Making
+  // for the middle of the cell at a walk, the bot stopped on the ladder's top or went over the gap, and never got down.
+  function overLadder (p, next) {
+    if (bot.entity.isInWater || p.y - next.y < 1) return null
+    const cell = next.floored()
+    const ladder = bot.blockAt(cell, false)
+    if (ladder?.type !== ladderId || !ladder.shapes[0]) return null
+    const [x1, , z1, x2, , z2] = ladder.shapes[0]
+    const middle = (low, high) => high - low > 0.5 ? 0.5 : low < 0.5 ? (high + 1) / 2 : low / 2
+    return cell.offset(middle(x1, x2), 0, middle(z1, z2))
+  }
+
   function stop () {
     stopPathing = false
     stateGoal = null
@@ -1126,6 +1139,7 @@ function inject (bot) {
     const sprintable = stateMovements.allowSprinting && !(path.length > 1 && vineDrop(nextPoint, path[1]))
     if (turnsOnLadder(Math.atan2(-dx, -dz), nextPoint)) return
     const onto = besideLadder(p, nextPoint)
+    const over = overLadder(p, nextPoint)
     bot.look(onto ? Math.atan2(p.x - onto.x, p.z - onto.z) : Math.atan2(-dx, -dz), 0)
     bot.setControlState('forward', true)
     bot.setControlState('jump', false)
@@ -1133,6 +1147,18 @@ function inject (bot) {
     if (!bot.entity.isInWater) sinking = false
     if (onto) {
       bot.setControlState('sprint', false)
+    } else if (over) {
+      // It steers by where it would come to rest, not by where it is, and lets go of the keys once that is over the gap, or
+      // while it is still turning.
+      bot.setControlState('sprint', false)
+      const v = bot.entity.velocity
+      const drift = bot.entity.onGround ? GROUND_DRIFT : AIR_DRIFT
+      const restX = over.x - (p.x + v.x * drift)
+      const restZ = over.z - (p.z + v.z * drift)
+      const yaw = Math.atan2(-restX, -restZ)
+      const isThere = Math.abs(restX) < 0.08 && Math.abs(restZ) < 0.08
+      if (!isThere) bot.look(yaw, 0)
+      if (isThere || Math.cos(yaw - bot.entity.yaw) < 0.9) bot.setControlState('forward', false)
     } else if (bot.entity.isInWater) {
       // Swimming up, the bot keeps steering for the middle of the cell above until it is well inside it: the way up
       // may be a hole one block wide, and a bot 0.6 wide fits through that within 0.2 of the middle.
