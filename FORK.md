@@ -69,6 +69,7 @@ version). Mindcraft keeps that patch made for this branch's code.
 | The same before a jump across a gap from a ladder's top; and no jump is planned from a ladder the bot still hangs on, where there is nothing to jump from | our fix `fix/jump-from-ladder-top`, cut from `fix/step-onto-ladder-top` | not offered yet: it goes on top of #453 | both | a release has #453 and it |
 | The bot steps onto a ladder on an east or west wall from beside it: it steered for a spot right by the wall, ran into the ladder's own edge, and stood there | our fix `fix/step-onto-a-ladder-from-beside` | not offered yet | both | a release has it |
 | A route ends in the cell the goal asks for: on the edge of a bed the bot was near enough to its last step to count as arrived, with its middle over the next cell, and planned that step again on every tick without taking it | our fix `fix/arrive-in-the-last-cell` | not offered yet | both | a release has it |
+| A way is found from the edge of a slab or of the low side of stairs, over a deep drop: the search began half a block under what the bot stands on, where the roof behind it was two blocks up, and found no way at all | our fix `fix/start-on-a-low-edge` | not offered yet | both | a release has it |
 | Coming down onto a node from which the way goes on slantwise past a corner with nothing under it, the bot steers for the node until it stands there: it took the next step in the air, landed at the far edge at a run and went over | our fix `fix/land-before-a-corner`; merged here as `take/land-before-a-corner`, cut from `integration` | [#454](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/454) open | both | a release has it |
 | `GoalLookAtBlock` measures from the bot's eyes in the middle of its cell: from beside a block at head height, its east and south faces counted as out of sight, so a tunnel dug west or north took a step back before each block | @Kizuno18's PR, head `d73ca05` | [#441](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/441) open | both | a release has #441 |
 | A gate or door someone opened while the bot walked up to it is walked through, not clicked shut | @NikonP's PR, head `246a1a8` | [#395](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/395) open | both | a release has #395 |
@@ -90,6 +91,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 | `v2.4.5-int.8` | 2026-12-29 | From the top of a ladder the bot jumps across a gap, where it slid back down again and again (`fix/jump-from-ladder-top`). Nothing else |
 | `v2.4.5-int.9` | 2026-12-29 | The bot gets onto a ladder from beside it, whichever wall it hangs on (`fix/step-onto-a-ladder-from-beside`). Nothing else |
 | `v2.4.5-int.10` | 2026-12-29 | A bot on the edge of a bed goes on into the cell its route ends in (`fix/arrive-in-the-last-cell`). Nothing else |
+| `v2.4.5-int.11` | 2026-12-30 | A bot leaning over the edge of a slab or stairs finds its way back (`fix/start-on-a-low-edge`). Nothing else |
 
 ## Working Here
 
@@ -105,7 +107,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 - **Release:** tag the `integration` tip `v<package version>-int.<n>` (annotated, never moved; `<n>` starts at 1 for each upstream version and counts up), add a row
   under Releases, push the branch and the tag, then point Mindcraft's `package.json` at the tag.
 - **Testing:** `npm install`, then `npx mocha` (offline: the tests run their own small protocol server, no game
-  server). `npx standard` for lint. `integration` on `master` passes all of them (217 at `v2.4.5-int.10`); on release 2.4.5 it failed one
+  server). `npx standard` for lint. `integration` on `master` passes all of them (222 at `v2.4.5-int.11`); on release 2.4.5 it failed one
   (`GoalFollow`, which read a missing entity; `master`'s tests fixed it).
 
 The system across all the forks is described in Mindcraft's `docs/library-forks.md`.
