@@ -100,4 +100,14 @@ describe('starting on the edge of a low block', () => {
       assert.ok(bot.entity.position.y >= 61, `the bot is at ${bot.entity.position}`)
     })
   }
+
+  it('puts a block down against the one it stands on, and not against the air under it', () => {
+    const bot = onEave(...stairs, 1.25)
+    const { movements } = bot.pathfinder
+    movements.countScaffoldingItems = () => 8
+    const { status, path } = bot.pathfinder.getPathTo(movements, new goals.GoalBlock(0, 61, 2))
+    assert.strictEqual(status, 'success')
+    const [{ toPlace: [place] }] = path
+    assert.strictEqual(bot.blockAt(new Vec3(place.x, place.y, place.z)).name, 'oak_stairs')
+  })
 })

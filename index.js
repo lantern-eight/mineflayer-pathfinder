@@ -107,24 +107,30 @@ function inject (bot) {
   }
 
   const HALF_WIDTH = 0.3
-  // Whether the bot stands on a low block of a cell beside its own, its middle over a cell with nothing in it or under it.
-  // A carpet is no such block: the search takes it for part of the floor it lies on.
-  function isOnLowEdge (pos) {
-    if (!bot.entity.onGround) return false
+  // The cell of the low block the bot stands on the edge of, its middle over the cell beside it with nothing in it or under it,
+  // or null. A carpet is no such block: the search takes it for part of the floor it lies on.
+  function lowBlockUnder (pos) {
+    if (!bot.entity.onGround) return null
     const cell = pos.floored()
     const height = pos.y - cell.y
-    if (height < 0.1) return false
-    if ([0, -1].some(dy => bot.blockAt(cell.offset(0, dy, 0))?.boundingBox !== 'empty')) return false
+    if (height < 0.1) return null
+    if ([0, -1].some(dy => bot.blockAt(cell.offset(0, dy, 0))?.boundingBox !== 'empty')) return null
+    let nearest = null
+    let least = Infinity
     for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
         const x = pos.x - cell.x - dx
         const z = pos.z - cell.z - dz
         const holds = ([x0, , z0, x1, y1, z1]) => Math.abs(y1 - height) < 0.01 &&
           x + HALF_WIDTH > x0 && x - HALF_WIDTH < x1 && z + HALF_WIDTH > z0 && z - HALF_WIDTH < z1
-        if (bot.blockAt(cell.offset(dx, 0, dz))?.shapes?.some(holds)) return true
+        const away = (x - 0.5) ** 2 + (z - 0.5) ** 2
+        if (away < least && bot.blockAt(cell.offset(dx, 0, dz))?.shapes?.some(holds)) {
+          nearest = cell.offset(dx, 0, dz)
+          least = away
+        }
       }
     }
-    return false
+    return nearest
   }
 
   bot.pathfinder.getPathFromTo = function * (movements, startPos, goal, options = {}) {
@@ -146,10 +152,12 @@ function inject (bot) {
       // block whose update arrived while the bot was still going up past it. The bot is about to stand on it, so the
       // search starts on top of it rather than inside it, where no move but digging leads anywhere
       if (!offset && b && dy > 0.001 && !bot.entity.onGround && b.boundingBox === 'block') offset = 1
-      // Over the edge of a low block, a slab or the low side of stairs, with nothing under its own cell, the bot is held up by
-      // the block beside it, whose top the search counts as in the cell above
-      if (!offset && isOnLowEdge(startPos)) offset = 1
-      start = new Move(p.x, p.y + offset, p.z, movements.countScaffoldingItems(), 0)
+      // Over the edge of a low block, a slab or the low side of stairs, with nothing under its own cell, the bot is on the block
+      // beside it: from its own cell there is no way back up, and nothing to place a block against
+      const held = offset ? null : lowBlockUnder(startPos)
+      start = held
+        ? new Move(held.x, held.y + 1, held.z, movements.countScaffoldingItems(), 0)
+        : new Move(p.x, p.y + offset, p.z, movements.countScaffoldingItems(), 0)
     }
     if (movements.allowEntityDetection) {
       if (resetEntityIntersects) {
