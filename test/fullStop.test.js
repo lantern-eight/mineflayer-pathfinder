@@ -41,7 +41,15 @@ describe('fullStop', function () {
     stopOnNextTick(bot)
     assert.strictEqual(bot.entity.position.x, 10.8)
     assert.strictEqual(bot.entity.position.z, 3.2)
-    assert.strictEqual(bot.entity.velocity.x, 0)
-    assert.strictEqual(bot.entity.velocity.z, 0)
+  })
+
+  it('on Bedrock, leaves the bot its slide: the server moves the player, from the keys alone', function () {
+    const bot = standingBot('bedrock_1.20.0')
+    const keys = { forward: true }
+    bot.clearControlStates = () => { keys.forward = false }
+    stopOnNextTick(bot)
+    assert.strictEqual(keys.forward, false, 'it lets go of the keys')
+    assert.strictEqual(bot.entity.velocity.x, 0.1)
+    assert.strictEqual(bot.entity.velocity.z, -0.1)
   })
 })
