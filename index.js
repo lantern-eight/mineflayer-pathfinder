@@ -15,6 +15,7 @@ const interactableBlocks = require('./lib/interactable.json')
 function inject (bot) {
   const ladderId = bot.registry.blocksByName.ladder.id
   const vineId = bot.registry.blocksByName.vine.id
+  const airTypes = new Set(['air', 'cave_air', 'void_air'].map(name => bot.registry.blocksByName[name]?.id).filter(id => id !== undefined))
   let stateMovements = new Movements(bot)
   let stateGoal = null
   let astarContext = null
@@ -113,6 +114,41 @@ function inject (bot) {
     }
   })
 
+  // A bot that digs while it swims treads water: with no key held it would sink for as long as the dig lasts, out of
+  // reach of the block or out of breath. It keeps its head out where it can reach the block from there. Where it can't,
+  // under a roof or far down, it lets itself sink to the bottom if that is near enough to dig from, for a dig goes five
+  // times as fast standing, and otherwise keeps the depth it is at. In water it can stand in with its head out it stands.
+  const DIG_REACH = 4.5
+  let treadingAt = null // the height its feet keep, Infinity for the top of the water, null when it treads none
+  function startTreading (block) {
+    const { x, y, z } = bot.entity.position
+    const eyeHeight = bot.entity.eyeHeight ?? 1.62
+    const endOfWater = (height, step) => {
+      const cell = new Vec3(x, height, z).floored()
+      while (stateMovements.liquids.has(bot.blockAt(cell, false)?.type)) cell.y += step
+      return cell
+    }
+    const inReach = eyeY => {
+      const eye = new Vec3(x, eyeY, z)
+      const nearest = block.position.clone().max(eye).min(block.position.offset(1, 1, 1))
+      return nearest.distanceTo(eye) <= DIG_REACH
+    }
+    const inCell = stateMovements.liquids.has(bot.blockAt(new Vec3(x, y, z).floored(), false)?.type) ? y : y - 1 // bobbing, its feet can be over the water
+    const standing = endOfWater(inCell, -1).y + 1 + eyeHeight // where its eyes are with its feet on the bottom
+    if (standing >= endOfWater(inCell, 1).y && inReach(standing)) return
+    const surface = endOfWater(y + eyeHeight, 1)
+    if (airTypes.has(bot.blockAt(surface, false)?.type) && inReach(surface.y)) treadingAt = Infinity
+    else if (!inReach(standing)) treadingAt = y
+  }
+  function treadWater () {
+    if (treadingAt !== null) bot.setControlState('jump', bot.entity.position.y < treadingAt)
+  }
+  function stopTreading () {
+    if (treadingAt === null) return
+    treadingAt = null
+    bot.setControlState('jump', false)
+  }
+
   function detectDiggingStopped () {
     digging = false
     bot.removeAllListeners('diggingAborted', detectDiggingStopped)
@@ -122,6 +158,7 @@ function inject (bot) {
   function resetPath (reason, clearStates = true) {
     if (!stopPathing && path.length > 0) bot.emit('path_reset', reason)
     path = []
+    stopTreading()
     if (digging) {
       bot.on('diggingAborted', detectDiggingStopped)
       bot.on('diggingCompleted', detectDiggingStopped)
@@ -506,6 +543,7 @@ function inject (bot) {
         const block = bot.blockAt(new Vec3(b.x, b.y, b.z), false)
         const tool = bot.pathfinder.bestHarvestTool(block)
         fullStop()
+        if (bot.entity.isInWater && !bot.entity.onGround && block) startTreading(block)
 
         const digBlock = () => {
           bot.dig(block, true)
@@ -514,6 +552,7 @@ function inject (bot) {
             })
             .then(function () {
               lastNodeTime = performance.now()
+              stopTreading()
               digging = false
             })
         }
@@ -526,6 +565,7 @@ function inject (bot) {
             .then(() => digBlock())
         }
       }
+      treadWater()
       return
     }
     // Handle block placement
