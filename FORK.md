@@ -99,6 +99,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 | `v2.4.5-int.11` | 2026-12-30 | A bot leaning over the edge of a slab or stairs finds its way back (`fix/start-on-a-low-edge`). Nothing else |
 | `v2.4.5-int.12` | 2026-12-30 | A route from the edge of a slab or stairs begins on that block, so it puts no block down against the air beside it (`fix/start-on-a-low-edge`, second commit). Nothing else |
 | `v2.4.5-int.13` | 2026-12-30 | The bot gets down a ladder through a hole in the floor (`fix/down-a-ladder`). Nothing else |
+| `v2.4.5-int.14` | 2027-01-02 | The bot takes the step up before a jump (`fix/keep-the-step-up`), digs what holds it up from the middle of it (`fix/dig-what-holds-the-bot`), and treads water while it digs afloat (`take/tread-water-while-digging`). On Bedrock, a stop leaves it the speed it slides on at (`fix/bedrock-stop-keeps-slide`). Nothing else |
 
 ## Working Here
 
@@ -114,7 +115,7 @@ Every row's long story (what the bot did without it) is in its pull request.
 - **Release:** tag the `integration` tip `v<package version>-int.<n>` (annotated, never moved; `<n>` starts at 1 for each upstream version and counts up), add a row
   under Releases, push the branch and the tag, then point Mindcraft's `package.json` at the tag.
 - **Testing:** `npm install`, then `npx mocha` (offline: the tests run their own small protocol server, no game
-  server). `npx standard` for lint. `integration` on `master` passes all of them (263 at `v2.4.5-int.13`); on release 2.4.5 it failed one
+  server). `npx standard` for lint. `integration` on `master` passes all of them (278 at `v2.4.5-int.14`); on release 2.4.5 it failed one
   (`GoalFollow`, which read a missing entity; `master`'s tests fixed it).
 
 The system across all the forks is described in Mindcraft's `docs/library-forks.md`.
