@@ -581,14 +581,14 @@ function inject (bot) {
     bot.clearControlStates()
     backingToEdge = false
 
+    // A Bedrock server moves the player itself, from the keys alone: there it slides on to a stop, whatever speed or place
+    // the bot gives itself here. So on Bedrock a stop is letting go of the keys.
+    if (bot.registry.type === 'bedrock') return
+
     // Force horizontal velocity to 0 (otherwise inertia can move us too far)
     // Kind of cheaty, but the server will not tell the difference
     bot.entity.velocity.x = 0
     bot.entity.velocity.z = 0
-
-    // A Bedrock server does tell the difference: it checks every move the client reports, refuses a jump like this
-    // one and sends the player back. So on Bedrock the bot stays where it stopped.
-    if (bot.registry.type === 'bedrock') return
 
     const blockX = Math.floor(bot.entity.position.x) + 0.5
     const blockZ = Math.floor(bot.entity.position.z) + 0.5
