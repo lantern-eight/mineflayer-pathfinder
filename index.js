@@ -107,13 +107,11 @@ function inject (bot) {
   }
 
   const HALF_WIDTH = 0.3
-  // The cell of the low block the bot stands on the edge of, its middle over the cell beside it with nothing in it or under it,
-  // or null. A carpet is no such block: the search takes it for part of the floor it lies on.
-  function lowBlockUnder (pos) {
+  // The block beside the bot that holds it up by its edge, its middle over a cell with nothing in it or under it, or null
+  function heldUpBy (pos) {
     if (!bot.entity.onGround) return null
     const cell = pos.floored()
     const height = pos.y - cell.y
-    if (height < 0.1) return null
     if ([0, -1].some(dy => bot.blockAt(cell.offset(0, dy, 0))?.boundingBox !== 'empty')) return null
     let nearest = null
     let least = Infinity
@@ -121,16 +119,23 @@ function inject (bot) {
       for (let dz = -1; dz <= 1; dz++) {
         const x = pos.x - cell.x - dx
         const z = pos.z - cell.z - dz
-        const holds = ([x0, , z0, x1, y1, z1]) => Math.abs(y1 - height) < 0.01 &&
+        const holds = dy => ([x0, , z0, x1, y1, z1]) => Math.abs(dy + y1 - height) < 0.01 &&
           x + HALF_WIDTH > x0 && x - HALF_WIDTH < x1 && z + HALF_WIDTH > z0 && z - HALF_WIDTH < z1
         const away = (x - 0.5) ** 2 + (z - 0.5) ** 2
-        if (away < least && bot.blockAt(cell.offset(dx, 0, dz))?.shapes?.some(holds)) {
-          nearest = cell.offset(dx, 0, dz)
+        const dy = [0, -1].find(dy => bot.blockAt(cell.offset(dx, dy, dz))?.shapes?.some(holds(dy)))
+        if (away < least && dy !== undefined) {
+          nearest = cell.offset(dx, dy, dz)
           least = away
         }
       }
     }
     return nearest
+  }
+
+  // That block when it is a low one, or null. A carpet is no such block: the search takes it for part of the floor it lies on.
+  function lowBlockUnder (pos) {
+    const held = heldUpBy(pos)
+    return held && held.y === Math.floor(pos.y) && pos.y - held.y >= 0.1 ? held : null
   }
 
   bot.pathfinder.getPathFromTo = function * (movements, startPos, goal, options = {}) {
@@ -303,6 +308,7 @@ function inject (bot) {
     // at all the bot would still walk.
     returningPos = null
     centring = false
+    standingIn = null
     sinking = false
     pathUpdated = false
     airborneSince = null
@@ -613,6 +619,7 @@ function inject (bot) {
   // stop moves the bot to the middle of its cell; on Bedrock it can't, so the bot walks there, sneaking so it
   // doesn't overshoot, before it jumps. Returns true once the bot's body is inside the cell.
   let centring = false
+  let standingIn = null // the cell it goes to the middle of before it digs what holds it up there
   function moveToMiddle (cell) {
     const dx = cell.x + 0.5 - bot.entity.position.x
     const dz = cell.z + 0.5 - bot.entity.position.z
@@ -933,6 +940,17 @@ function inject (bot) {
     // Handle digging. Not while a block is being placed: while a search is still running, the next part of the
     // route can begin with a different step, and a dig begun then would take the hand the placement clicks with
     if (digging || (!placing && nextPoint.toBreak.length > 0)) {
+      // The block to dig can be the one that holds the bot up, by its edge, with a drop under the bot's own cell. The bot goes
+      // to the middle of it first, and comes down on what is under it.
+      if (!digging) {
+        const held = heldUpBy(p)
+        if (held && nextPoint.toBreak.some(({ x, y, z }) => x === held.x && z === held.z && y <= held.y)) standingIn = held
+        if (standingIn && !moveToMiddle(standingIn)) {
+          if (performance.now() - lastNodeTime > 3500) resetPath('stuck')
+          return
+        }
+        standingIn = null
+      }
       // On the ground, or swimming: a block over the water (a roof of ice, say) is dug from under it, as the bot
       // floats against it. Waiting to land first, the bot sank to the bottom, too far below the roof to reach it
       // or too long without air, and drowned there.
